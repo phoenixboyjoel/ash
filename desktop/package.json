@@ -1,0 +1,83 @@
+{
+  "name": "ash-desktop",
+  "productName": "ASH",
+  "version": "0.1.28",
+  "description": "Automated Studio Helper for Windows",
+  "author": "Phoenix Feather Studios",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test *.test.cjs",
+    "package": "electron-builder --win nsis --x64 --publish never && node ../scripts/desktop/verify-package.mjs",
+    "package:dir": "electron-builder --win dir --x64 --publish never && node ../scripts/desktop/verify-package.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.0.0",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "com.phoenixfeather.ash",
+    "productName": "ASH",
+    "executableName": "ASH",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "../dist/ash-desktop",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.cjs",
+      "policy.cjs",
+      "meeting-capture.cjs",
+      "profile.cjs",
+      "original-ash.cjs",
+      "original-ash-policy.cjs",
+      "original-ash-launch.cjs",
+      "*.html",
+      "assets/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".stage/backend",
+        "to": "backend"
+      },
+      {
+        "from": ".stage/backend/node_modules",
+        "to": "backend/node_modules"
+      },
+      {
+        "from": ".stage/runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "backend.cjs",
+        "to": "runtime/backend.cjs"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/ash.ico",
+      "artifactName": "ASH-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ASH",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    },
+    "extraFiles": [
+      {
+        "from": ".stage/ash-cli.exe",
+        "to": "ash-cli.exe"
+      }
+    ]
+  }
+}

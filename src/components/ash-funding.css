@@ -1,0 +1,200 @@
+.ash-home .ash-funding{--funding-purple:var(--ash-accent);--funding-soft:var(--ash-accent-soft);--funding-dim:var(--ash-muted);min-width:0;padding-bottom:15px}
+.ash-home .funding-intro{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;margin-bottom:26px}
+.ash-home .funding-intro .home-eyebrow{margin-bottom:12px;color:var(--ash-accent)}
+.ash-home .funding-intro h1{font-size:38px}
+.ash-home .funding-intro p:not(.home-eyebrow){font-size:17px;color:var(--home-muted);margin-top:14px}
+.ash-home .funding-refresh,.ash-home .funding-clear,.ash-home .funding-show-more{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px;font-size:13px;color:var(--home-indigo);border-radius:11px}
+.ash-home .funding-refresh{background:var(--ash-surface);border:1px solid var(--ash-border);padding:10px 14px;white-space:nowrap;margin-top:8px}
+.ash-home .funding-refresh:hover,.ash-home .funding-clear:hover,.ash-home .funding-show-more:hover{background:var(--ash-raised)}
+.ash-home .funding-clear{padding:6px 10px}
+.ash-home .funding-snapshot{background:var(--ash-raised);border:1px solid var(--ash-border);border-radius:18px;padding:18px 22px;margin-bottom:35px;color:var(--ash-muted);font-size:13px}
+.ash-home .funding-snapshot-heading{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}
+.ash-home .funding-snapshot-heading>span:first-child{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ash-accent)}
+.ash-home .funding-snapshot details>summary{display:flex;gap:10px;align-items:center;width:fit-content;cursor:pointer;min-height:42px;font-weight:600;color:var(--ash-accent);list-style:none;margin-top:6px}
+.ash-home .funding-snapshot details>summary::-webkit-details-marker{display:none}
+.ash-home .funding-snapshot details[open]>summary>svg{transform:rotate(180deg)}
+.ash-home .funding-source-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:13px 0 17px;padding:17px 0;border-block:1px solid var(--ash-border)}
+.ash-home .funding-source-facts dt{font-size:11px;color:var(--ash-muted);margin-bottom:4px}
+.ash-home .funding-source-facts dd{margin:0;font-size:13px;color:var(--ash-muted);overflow-wrap:anywhere}
+.ash-home .funding-source-link{display:inline-flex;align-items:center;gap:7px;min-height:40px;color:var(--home-indigo);font-weight:600}
+.ash-home .funding-context{margin-top:17px}
+.ash-home .funding-context h3{font-size:15px}
+.ash-home .funding-context ul,.ash-home .funding-coverage-notes{margin:9px 0 0;padding-left:19px;line-height:1.8}
+.ash-home .funding-coverage-notes{margin-top:15px}
+.ash-home .funding-section{margin-bottom:36px}
+.ash-home .funding-section .home-section-heading{margin-bottom:18px}
+.ash-home .funding-section .home-section-heading>p{font-size:13px}
+.ash-home .funding-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ash-home .funding-stage-card{display:flex;flex-direction:column;gap:7px;padding:16px 19px 17px;background:var(--ash-surface);border:1px solid var(--home-line);border-radius:18px;text-align:left;min-width:0;box-shadow:0 3px 15px var(--ash-shadow);--stage:var(--ash-accent)}
+.ash-home .funding-stage-card:hover{border-color:var(--ash-border);background:var(--ash-surface)}
+.ash-home .funding-stage-card.is-selected{border-color:var(--ash-control-border);box-shadow:0 0 0 2px var(--ash-shadow);background:var(--ash-surface)}
+.ash-home .funding-stage-card-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ash-muted);font-weight:500;min-height:24px}
+.ash-home .funding-stage-card strong{font-size:30px;font-weight:650;line-height:1.25;color:var(--ash-text)}
+.ash-home .funding-stage-bar{height:5px;margin-top:5px;background:var(--ash-raised);border-radius:9px;overflow:hidden}
+.ash-home .funding-stage-bar>span{display:block;height:100%;background:var(--stage);border-radius:inherit}
+.ash-home .funding-stage-card-needs_us{--stage:var(--ash-accent)}.ash-home .funding-stage-card-waiting{--stage:var(--ash-accent)}.ash-home .funding-stage-card-scheduling{--stage:var(--ash-info)}.ash-home .funding-stage-card-review{--stage:var(--ash-warning)}.ash-home .funding-stage-card-uncontacted{--stage:var(--ash-accent)}.ash-home .funding-stage-card-paused{--stage:var(--ash-accent)}.ash-home .funding-stage-card-delivery_issue{--stage:var(--ash-danger)}.ash-home .funding-stage-card-needs_verification{--stage:var(--ash-danger)}
+.ash-home .funding-priorities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ash-home .funding-priority{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0;padding:22px 24px;background:var(--ash-surface);border:1px solid var(--home-line);border-radius:23px;box-shadow:0 4px 24px var(--ash-shadow)}
+.ash-home .funding-priority:hover{border-color:var(--ash-border);box-shadow:0 7px 22px var(--ash-shadow)}
+.ash-home .funding-priority>div:first-child{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.ash-home .funding-priority>div:first-child>svg{color:var(--ash-muted)}
+.ash-home .funding-priority h3{font-size:20px;line-height:1.4;overflow-wrap:anywhere}
+.ash-home .funding-priority-person{font-size:12px;color:var(--ash-muted);margin-top:4px;overflow-wrap:anywhere}
+.ash-home .funding-priority>p{color:var(--ash-muted);font-size:14px;line-height:1.7;margin:12px 0 20px;overflow-wrap:anywhere}
+.ash-home .funding-priority-foot{display:flex;justify-content:space-between;width:100%;gap:14px;color:var(--ash-muted);font-size:11px;margin-top:auto;align-items:center}
+.ash-home .funding-priority-foot>svg{color:var(--ash-muted)}
+.ash-home .funding-more-note{margin-top:14px}
+.ash-home .funding-stage{display:inline-flex;gap:6px;align-items:center;width:fit-content;border-radius:7px;padding:4px 8px;font-size:11px;line-height:1.45;white-space:nowrap;color:var(--ash-muted);background:var(--ash-raised)}
+.ash-home .funding-stage>span{width:5px;height:5px;background:currentColor;border-radius:50%;flex-shrink:0}
+.ash-home .funding-stage-needs_us{background:var(--ash-raised);color:var(--ash-accent)}.ash-home .funding-stage-waiting{background:var(--ash-raised);color:var(--ash-success)}.ash-home .funding-stage-scheduling{background:var(--ash-raised);color:var(--ash-info)}.ash-home .funding-stage-review{background:var(--ash-raised);color:var(--ash-warning)}.ash-home .funding-stage-uncontacted{background:var(--ash-raised);color:var(--ash-muted)}.ash-home .funding-stage-paused{background:var(--ash-raised);color:var(--ash-muted)}.ash-home .funding-stage-delivery_issue{background:var(--ash-raised);color:var(--ash-danger)}.ash-home .funding-stage-needs_verification{background:var(--ash-raised);color:var(--ash-warning)}
+.ash-home .funding-filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:17px 19px;background:var(--ash-surface);border:1px solid var(--home-line);border-radius:18px;margin-bottom:12px}
+.ash-home .funding-filter-caption{grid-column:1/-1;display:flex;align-items:center;gap:7px;color:var(--ash-muted);font-size:12px;margin-bottom:2px}
+.ash-home .funding-filters label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;font-weight:600;color:var(--ash-muted)}
+.ash-home .ash-funding select{font-family:inherit;font-size:12px;line-height:1.4;min-height:42px;max-width:100%;width:100%;padding:8px 25px 8px 10px;border:1px solid var(--ash-control-border);border-radius:9px;background:var(--ash-surface);color:var(--ash-muted);box-shadow:none;text-overflow:ellipsis}
+.ash-home .ash-funding select:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .funding-list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:15px 2px 16px;color:var(--ash-muted);font-size:12px}
+.ash-home .funding-list-toolbar>label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.ash-home .funding-list-toolbar select{width:180px;background:transparent;min-height:38px;font-size:12px}
+.ash-home .funding-table-scroll{width:100%;overflow:auto;background:var(--ash-surface);border:1px solid var(--home-line);border-radius:21px;scroll-margin:20px}
+.ash-home .funding-table-scroll:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .funding-table{width:100%;min-width:970px;border-spacing:0;border-collapse:collapse;font-size:13px;table-layout:fixed;text-align:left}
+.ash-home .funding-table thead th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ash-muted);font-weight:600;padding:16px 17px;background:var(--ash-surface);border-bottom:1px solid var(--ash-border)}
+.ash-home .funding-table thead th:nth-child(1){width:25%;padding-left:24px}.ash-home .funding-table thead th:nth-child(2){width:17%}.ash-home .funding-table thead th:nth-child(3){width:17%}.ash-home .funding-table thead th:nth-child(4){width:31%}.ash-home .funding-table thead th:nth-child(5){width:10%}
+.ash-home .funding-table tbody>tr:not(.funding-expanded-row)>td,.ash-home .funding-table tbody>tr:not(.funding-expanded-row)>th{padding:19px 17px;border-bottom:1px solid var(--ash-border);vertical-align:top;font-weight:400;overflow-wrap:anywhere}
+.ash-home .funding-table tbody>tr:not(.funding-expanded-row)>th{padding:9px 9px 9px 12px}
+.ash-home .funding-table tbody>tr.is-open>td,.ash-home .funding-table tbody>tr.is-open>th{background:var(--ash-surface)}
+.ash-home .funding-row-open{display:flex;align-items:flex-start;gap:9px;text-align:left;width:100%;min-height:74px;padding:10px 7px;border-radius:9px}
+.ash-home .funding-row-open:hover{background:var(--ash-surface)}
+.ash-home .funding-row-open>svg{margin-top:3px;color:var(--ash-muted);width:16px}
+.ash-home .funding-row-open>span{display:flex;flex-direction:column;min-width:0;gap:5px}
+.ash-home .funding-row-open strong{font-size:14px;font-weight:600;color:var(--ash-text);line-height:1.5}
+.ash-home .funding-row-open small{font-size:11px;color:var(--ash-muted);line-height:1.5;font-weight:400}
+.ash-home .funding-route{font-size:10px;color:var(--ash-muted);font-weight:400}
+.ash-home .funding-delivery{display:block;font-size:10px;line-height:1.5;color:var(--ash-muted);margin:7px 0 0 2px}
+.ash-home .funding-delivery-failed,.ash-home .funding-delivery-mixed{color:var(--ash-danger)}
+.ash-home .funding-date{display:flex;flex-direction:column;font-size:12px;line-height:1.6;color:var(--ash-muted);gap:3px}
+.ash-home .funding-date>small{font-size:10px;color:var(--ash-muted)}
+.ash-home .funding-next-action{font-size:12px;color:var(--ash-muted);line-height:1.7}
+.ash-home .funding-due{display:block;margin-top:7px;font-size:10px;color:var(--ash-muted);line-height:1.6}
+.ash-home .funding-due.is-past{color:var(--ash-warning)}
+.ash-home .funding-owner{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ash-muted);line-height:1.5}
+.ash-home .funding-show-more{padding:10px 16px;margin:15px auto 0;display:flex;width:fit-content}
+.ash-home .funding-footnote{margin-top:16px;font-size:11px;color:var(--ash-muted);line-height:1.8;max-width:1000px}
+.ash-home .funding-expanded-row>td{padding:0;border-bottom:1px solid var(--ash-border)}
+.ash-home .funding-details{padding:25px 29px 28px;background:var(--ash-surface);white-space:normal}
+.ash-home .funding-detail-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:12px}
+.ash-home .funding-detail-intro h3{font-size:20px;color:var(--ash-accent)}
+.ash-home .funding-detail-intro p{font-size:11px;color:var(--ash-muted);margin-top:5px}
+.ash-home .funding-protected{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:6px 8px;border-radius:7px;background:var(--ash-raised);color:var(--ash-muted);white-space:nowrap}
+.ash-home .funding-summary{font-size:13px;color:var(--ash-muted);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;max-width:1000px}
+.ash-home .funding-date-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:20px 0;padding:18px 0;border-block:1px solid var(--ash-border)}
+.ash-home .funding-date-grid dt{font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--ash-muted);margin-bottom:5px}
+.ash-home .funding-date-grid dd{margin:0}
+.ash-home .funding-detail-columns{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-bottom:21px}
+.ash-home .funding-details h4{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ash-accent);margin:0 0 12px}
+.ash-home .funding-details h4>span{font-size:10px;background:var(--ash-raised);padding:1px 7px;border-radius:5px;color:var(--ash-muted)}
+.ash-home .funding-opportunities,.ash-home .funding-channels{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.ash-home .funding-opportunities li,.ash-home .funding-channels li{padding:11px 13px;background:var(--ash-surface);border:1px solid var(--ash-border);border-radius:10px;font-size:12px;color:var(--ash-muted)}
+.ash-home .funding-opportunities strong,.ash-home .funding-channels strong{font-size:12px;font-weight:550;color:var(--ash-muted)}
+.ash-home .funding-opportunities span{display:block;font-size:10px;margin-top:4px;color:var(--ash-muted)}
+.ash-home .funding-channels li>div{display:flex;justify-content:space-between;gap:10px}
+.ash-home .funding-channels .funding-delivery{margin:0}
+.ash-home .funding-channels li>p{margin-top:3px;font-size:11px;overflow-wrap:anywhere}
+.ash-home .funding-channels small{display:block;font-size:10px;color:var(--ash-muted);margin-top:5px}
+.ash-home .funding-caveats{display:flex;align-items:flex-start;gap:10px;background:var(--ash-raised);border:1px solid var(--ash-border);border-radius:12px;padding:14px 17px;margin-bottom:23px;color:var(--ash-warning);font-size:12px}
+.ash-home .funding-caveats>svg{margin-top:2px;color:var(--ash-warning)}
+.ash-home .funding-caveats strong{font-weight:600}
+.ash-home .funding-caveats ul{margin:6px 0 0;padding-left:17px;line-height:1.8}
+.ash-home .funding-muted{font-size:12px;color:var(--ash-muted);line-height:1.7}
+.ash-home .funding-history>ol{list-style:none;margin:16px 0 0;padding:0}
+.ash-home .funding-history>ol>li{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px;padding:17px 0;border-top:1px solid var(--ash-border)}
+.ash-home .funding-event-kind{display:block;width:fit-content;border-radius:5px;background:var(--ash-raised);color:var(--ash-muted);font-size:10px;padding:2px 6px;margin-top:6px;text-transform:capitalize}
+.ash-home .funding-event-content>p:first-child{font-size:13px;line-height:1.75;color:var(--ash-muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.ash-home .funding-event-meta{font-size:10px;color:var(--ash-muted);margin-top:6px;overflow-wrap:anywhere}
+.ash-home .funding-verification{font-size:11px;color:var(--ash-muted);line-height:1.75;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ash-home .funding-source-rows{font-size:10px;color:var(--ash-muted);margin-top:9px;overflow-wrap:anywhere}
+.ash-home .funding-evidence{display:flex;flex-wrap:wrap;gap:5px 15px;list-style:none;margin:7px 0 0;padding:0;font-size:11px}
+.ash-home .funding-evidence a{display:inline-flex;gap:5px;align-items:center;min-height:32px;color:var(--ash-accent);overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.ash-home .funding-evidence li>span{display:flex;flex-direction:column;color:var(--ash-muted);font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.ash-home .funding-evidence small{font-size:9px;color:var(--ash-muted)}
+.ash-home .funding-record-evidence{margin-top:20px;padding-top:20px;border-top:1px solid var(--ash-border)}
+.ash-home .funding-small-empty{padding:17px 0;font-size:12px;color:var(--ash-muted)}
+.ash-home .funding-owner-plan-label{display:inline-block;font-size:10px;font-weight:600;line-height:1.5;color:var(--ash-accent);background:var(--ash-raised);padding:3px 7px;border-radius:6px;margin-bottom:6px}
+.ash-home .funding-owner-note{margin-top:14px;padding-top:12px;border-top:1px solid var(--ash-border)}.ash-home .funding-owner-note>strong{font-size:11px;color:var(--ash-accent)}.ash-home .funding-owner-note>p{white-space:pre-wrap;margin-top:5px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.ash-home .funding-plan-saved{display:block;font-size:10px;color:var(--ash-muted);margin-top:10px}.ash-home .funding-imported-plan{margin-top:12px;font-size:12px;color:var(--ash-muted)}.ash-home .funding-imported-plan>summary{cursor:pointer;min-height:32px;display:list-item;list-style-position:inside}.ash-home .funding-imported-plan>p{margin:5px 0;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.ash-home .funding-loading{display:flex;flex-direction:column;align-items:center;text-align:center;gap:15px;padding:60px 24px;color:var(--ash-muted);background:var(--ash-surface);border:1px solid var(--home-line);border-radius:23px}
+.ash-home .funding-loading h2{font-size:22px;color:var(--ash-accent)}.ash-home .funding-loading p{font-size:14px}
+.ash-home .funding-error{padding:18px 22px;margin-bottom:23px;border:1px solid var(--ash-border);background:var(--ash-surface);color:var(--ash-danger);border-radius:14px;font-size:14px;overflow-wrap:anywhere}
+.ash-home .funding-error p{margin-top:5px}.ash-home .funding-error button{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ash-accent);font-size:13px;padding:0}
+/* Secondary information remains readable on the quiet, pale surfaces. */
+.ash-home .funding-date>small,.ash-home .funding-due,.ash-home .funding-route,.ash-home .funding-footnote,.ash-home .funding-event-meta,.ash-home .funding-source-rows,.ash-home .funding-evidence small{font-size:11px;color:var(--ash-muted)}
+.ash-home .funding-muted,.ash-home .funding-verification,.ash-home .funding-small-empty,.ash-home .funding-evidence li>span,.ash-home .funding-detail-intro p{color:var(--ash-muted)}
+.ash-home .funding-opportunities span,.ash-home .funding-channels small,.ash-home .funding-date-grid dt,.ash-home .funding-event-kind{font-size:11px;color:var(--ash-muted)}
+.ash-home .funding-priority-foot,.ash-home .funding-delivery,.ash-home .funding-list-toolbar{font-size:11px;color:var(--ash-muted)}
+.ash-home .funding-delivery-failed,.ash-home .funding-delivery-mixed{color:var(--ash-danger)}
+.ash-home .funding-due.is-past{color:var(--ash-warning)}
+@media(max-width:1190px){.ash-home .funding-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.ash-home .funding-intro h1{font-size:34px}.ash-home .funding-priority{padding:20px}.ash-home .funding-priority h3{font-size:18px}}
+@media(max-width:900px){.ash-home .funding-intro{flex-wrap:wrap;gap:12px}.ash-home .funding-refresh{margin-top:0}.ash-home .funding-priorities{grid-template-columns:repeat(2,minmax(0,1fr))}.ash-home .funding-stage-card-label{font-size:12px}.ash-home .funding-stage-card{padding:14px}.ash-home .funding-source-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ash-home .funding-intro h1{font-size:29px;line-height:1.25}.ash-home .funding-intro p:not(.home-eyebrow){font-size:15px}.ash-home .funding-snapshot{padding:15px 17px;font-size:12px;margin-bottom:27px}.ash-home .funding-snapshot-heading{gap:6px}.ash-home .funding-snapshot-heading>span{font-size:12px}.ash-home .funding-snapshot summary{line-height:1.6}.ash-home .funding-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ash-home .funding-stage-card{border-radius:15px;padding:14px 15px}.ash-home .funding-stage-card strong{font-size:27px}.ash-home .funding-priorities{grid-template-columns:1fr;gap:12px}.ash-home .funding-priority{border-radius:19px}.ash-home .funding-priority>p{font-size:14px;margin-bottom:15px}.ash-home .funding-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:15px;gap:11px}.ash-home .funding-list-toolbar{align-items:flex-start;flex-wrap:wrap;gap:9px}.ash-home .funding-list-toolbar>label{margin-left:auto}.ash-home .funding-section .home-section-heading{align-items:center;gap:9px}.ash-home .funding-section .home-count{font-size:11px;white-space:nowrap}.ash-home .funding-section h2{font-size:22px}.ash-home .funding-clear{font-size:11px;gap:4px}.ash-home .funding-section{margin-bottom:28px}.ash-home .funding-table-scroll{border-radius:16px}.ash-home .funding-refresh{font-size:12px}.ash-home .funding-loading h2{font-size:20px}.ash-home .funding-details{padding:22px}.ash-home .funding-footnote{font-size:10px}}
+
+/* Keep the working list near the top; evidence and advanced filters open on demand. */
+.ash-home .funding-intro{margin-bottom:20px}
+.ash-home .funding-snapshot{margin-bottom:20px;padding:14px 18px;font-size:12px;border-radius:14px}
+.ash-home .funding-snapshot details>summary{min-height:34px;margin-top:2px;font-size:12px}
+.ash-home .funding-snapshot details>p{line-height:1.7}
+.ash-home .funding-stage-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:25px}
+.ash-home .funding-stage-filters>button{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--home-line);border-radius:10px;background:var(--ash-surface);color:var(--ash-muted);font-size:12px}
+.ash-home .funding-stage-filters>button>span{font-size:11px;background:var(--ash-surface);border-radius:5px;padding:1px 6px;min-width:20px;text-align:center}
+.ash-home .funding-stage-filters>button:hover{border-color:var(--ash-border);background:var(--ash-surface)}
+.ash-home .funding-stage-filters>button.is-selected{border-color:var(--ash-control-border);color:var(--ash-accent);background:var(--ash-raised)}
+.ash-home .funding-stage-filters>button.is-selected>span{background:var(--ash-raised)}
+.ash-home .funding-primary-filters{display:flex;gap:14px;flex-wrap:wrap}
+.ash-home .funding-primary-filters>label{display:flex;flex-direction:column;gap:6px;min-width:200px;max-width:280px;flex:1;font-size:12px;font-weight:500;color:var(--ash-muted)}
+.ash-home .funding-more-filters{margin-top:10px}
+.ash-home .funding-more-filters>summary{display:flex;align-items:center;gap:8px;width:fit-content;min-height:40px;cursor:pointer;list-style:none;font-size:12px;color:var(--ash-muted)}
+.ash-home .funding-more-filters>summary::-webkit-details-marker{display:none}
+.ash-home .funding-more-filters>summary>span{padding:2px 7px;border-radius:5px;background:var(--ash-raised);font-size:11px}
+.ash-home .funding-more-filters[open]>summary>svg:last-child{transform:rotate(180deg)}
+.ash-home .funding-filters{grid-template-columns:repeat(4,minmax(0,1fr));border-radius:12px;margin-bottom:6px}
+.ash-home .funding-table{min-width:1020px}
+.ash-home .funding-table thead th:nth-child(1){width:24%}
+.ash-home .funding-table thead th:nth-child(2){width:20%}
+.ash-home .funding-table thead th:nth-child(3){width:13%}
+.ash-home .funding-table thead th:nth-child(4){width:16%}
+.ash-home .funding-table thead th:nth-child(5){width:27%}
+.ash-home .funding-open-hint{font-size:10px;color:var(--ash-accent);font-weight:500;margin-top:2px}
+.ash-home .funding-contact-kind{display:block;font-size:11px;line-height:1.5;color:var(--ash-muted);margin-top:6px}
+.ash-home .funding-secondary-contact{display:block;font-size:10px;line-height:1.6;color:var(--ash-muted);margin-top:7px;padding-top:7px;border-top:1px solid var(--ash-border)}
+.ash-home .funding-method{display:block;color:var(--ash-muted);font-size:12px;line-height:1.6;font-weight:500}
+.ash-home .funding-method-basis,.ash-home .funding-detail-note{display:block;font-size:10px;line-height:1.6;color:var(--ash-muted);margin-top:5px}
+.ash-home .funding-next-action{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ash-home .funding-owner{font-size:10px;margin-top:7px;color:var(--ash-muted)}
+.ash-home .funding-plan{padding:0 0 20px;margin-bottom:20px;border-bottom:1px solid var(--ash-border)}
+.ash-home .funding-plan>p{font-size:13px;color:var(--ash-muted);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.ash-home .ash-funding button:focus-visible,.ash-home .ash-funding summary:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .ash-funding button:disabled{opacity:.6;cursor:default}
+.ash-home .funding-mail-review{padding:10px 18px;border:1px solid var(--ash-border);border-radius:14px;background:var(--ash-surface);margin-bottom:20px;color:var(--ash-muted);font-size:12px}
+.ash-home .funding-mail-review>summary{display:flex;align-items:center;gap:9px;cursor:pointer;min-height:38px;list-style:none;font-size:14px;font-weight:600;color:var(--ash-accent)}
+.ash-home .funding-mail-review>summary::-webkit-details-marker{display:none}
+.ash-home .funding-mail-review>summary>span{font-size:11px;font-weight:400;background:var(--ash-raised);border-radius:6px;padding:3px 8px}
+.ash-home .funding-mail-review>summary>svg:last-child{margin-left:auto}
+.ash-home .funding-mail-review[open]>summary>svg:last-child{transform:rotate(180deg)}
+.ash-home .funding-mail-review p{line-height:1.7;margin-top:8px;overflow-wrap:anywhere}
+.ash-home .funding-mail-coverage{padding:8px 0;margin-top:8px}
+.ash-home .funding-mail-review details>summary{cursor:pointer;min-height:30px;color:var(--ash-accent);font-size:12px;padding-top:6px}
+.ash-home .funding-mail-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;padding:14px 0;border-block:1px solid var(--ash-border)}
+.ash-home .funding-mail-counts>div{display:flex;justify-content:space-between;gap:10px}
+.ash-home .funding-mail-counts dt{font-size:11px}
+.ash-home .funding-mail-counts dd{margin:0;font-weight:600}
+.ash-home .funding-mail-list{list-style:none;padding:0;margin:14px 0 6px}
+.ash-home .funding-mail-list>li{padding:16px 0;border-top:1px solid var(--ash-border)}
+.ash-home .funding-mail-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--ash-accent)}
+.ash-home .funding-mail-heading>button{display:flex;align-items:center;gap:6px;font-size:11px;min-height:32px;color:var(--home-indigo)}
+.ash-home .funding-mail-subject{font-weight:500;color:var(--ash-accent)}
+.ash-home .funding-mail-meta{font-size:11px;color:var(--ash-muted)}
+.ash-home .funding-mail-excerpt{white-space:pre-wrap;padding:12px;background:var(--ash-surface);border-radius:9px}
+.ash-home .funding-mail-overlap{display:flex;gap:9px;align-items:center;min-height:36px;font-size:12px;margin-top:5px}
+.ash-home .funding-mail-overlap>input{width:16px;height:16px;margin:0}
+.ash-home .funding-mail-overlap-note{display:inline-block;font-size:10px;background:var(--ash-raised);color:var(--ash-warning);border-radius:5px;padding:3px 7px;margin-top:7px}
+@media(max-width:640px){.ash-home .funding-mail-counts{grid-template-columns:1fr}.ash-home .funding-mail-review>summary{flex-wrap:wrap}.ash-home .funding-mail-heading{align-items:flex-start}.ash-home .funding-mail-heading>button{flex-shrink:0}}
+@media(max-width:640px){.ash-home .funding-stage-filters{gap:6px;margin-bottom:21px}.ash-home .funding-stage-filters>button{font-size:11px;padding:7px 9px}.ash-home .funding-primary-filters>label{min-width:150px;max-width:none}.ash-home .funding-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ash-home .funding-source-facts{grid-template-columns:1fr}.ash-home .funding-footnote{font-size:11px}}

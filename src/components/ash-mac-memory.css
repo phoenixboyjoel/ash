@@ -1,0 +1,23 @@
+.ash-mac-memory { margin: 20px 0; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.ash-mac-memory-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ash-mac-memory-heading svg { flex-shrink: 0; color: var(--blue); }
+.ash-mac-memory-heading h3 { font-size: 16px; margin: 0; }
+.ash-mac-memory-heading > span { margin-left: auto; font-size: 12px; color: var(--muted); }
+.ash-mac-memory-explanation, .ash-mac-memory-excerpt { font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.ash-mac-memory-explanation p { margin: 8px 0; }
+.ash-mac-memory summary { cursor: pointer; width: fit-content; }
+.ash-mac-memory summary:focus-visible { outline: 3px solid var(--ash-accent); outline-offset: 3px; }
+.ash-mac-memory-search { margin-top: 16px; }
+.ash-mac-memory-filters { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.ash-mac-memory-filters .ash-memory-checkbox { margin: 12px 0; }
+.ash-mac-memory .ash-mac-memory-outcome-warning { color: var(--ash-danger); }
+.ash-mac-memory-label { font-size: 12px; line-height: 1.6; color: var(--ash-warning); margin: 5px 0; overflow-wrap: anywhere; }
+.ash-mac-memory-pending { border: 1px solid var(--ash-border); border-radius: 9px; background: var(--ash-surface); padding: 12px; margin: 12px 0; }
+.ash-mac-memory-pages { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.ash-mac-memory-pages .ash-memory-help { margin: 0; }
+@media (max-width: 560px) {
+  .ash-mac-memory-heading > span { flex-basis: 100%; margin-left: 26px; }
+  .ash-mac-memory-filters { display: block; }
+  .ash-mac-memory summary { padding: 8px 0; }
+  .ash-mac-memory-pages > button { flex: 1; }
+}

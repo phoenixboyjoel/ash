@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/google-sync", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/digest", "schedule": "*/15 * * * *" }
+  ]
+}

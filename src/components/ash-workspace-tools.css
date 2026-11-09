@@ -1,0 +1,49 @@
+.ash-home .ash-workspace-tools{min-width:0}
+.ash-home .workspace-intro{margin-bottom:24px}
+.ash-home .workspace-scope{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px;color:var(--home-muted);font-size:14px}
+.ash-home .workspace-scope>span{display:flex;align-items:center;gap:9px;min-width:0;overflow-wrap:anywhere}
+.ash-home .workspace-scope>button,.ash-home .workspace-connections-link>button,.ash-home .workspace-unavailable>button{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 0;color:var(--home-indigo);font-size:14px;text-align:left}
+.ash-home .workspace-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:6px;margin-bottom:24px;border:1px solid var(--ash-border);border-radius:17px;background:var(--ash-raised);max-width:100%}
+.ash-home .workspace-tabs>button{display:flex;align-items:center;justify-content:center;gap:9px;flex:1 1 150px;min-height:49px;padding:10px 17px;border-radius:12px;font-size:15px;font-weight:550;color:var(--ash-muted)}
+.ash-home .workspace-tabs>button[aria-selected="true"]{background:var(--ash-surface);color:var(--home-indigo);box-shadow:0 2px 8px var(--ash-shadow)}
+.ash-home .workspace-tabs>button:hover{background:var(--ash-surface)}
+.ash-home .workspace-tool-panel{min-width:0;outline:none}
+.ash-home .workspace-tool-panel:focus-visible{outline:3px solid var(--ash-accent);outline-offset:5px;border-radius:17px}
+.ash-home .workspace-tool-panel[hidden],.ash-home .home-retained-workspace[hidden],.ash-home .workspace-scope[hidden]{display:none!important}
+.ash-home .workspace-unavailable{padding:28px;border:1px solid var(--home-line);background:var(--ash-surface);border-radius:20px}
+.ash-home .workspace-unavailable>p{margin:12px 0;color:var(--home-muted)}
+.ash-home .workspace-connections-link{margin-top:20px}
+.ash-home .workspace-tool-panel .panel{box-shadow:none;border:1px solid var(--ash-border);border-radius:21px;background:var(--ash-surface)}
+.ash-home .workspace-tool-panel .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 17px;border-radius:11px;background:var(--ash-accent-solid);color:var(--ash-on-accent);font-size:14px}
+.ash-home .workspace-tool-panel .button.secondary{background:var(--ash-surface);border:1px solid var(--ash-border);color:var(--ash-accent)}
+.ash-home .workspace-tool-panel input,.ash-home .workspace-tool-panel textarea,.ash-home .workspace-tool-panel select{font:inherit;max-width:100%;color:var(--home-ink);border:1px solid var(--ash-control-border);border-radius:11px;background:var(--ash-surface);box-shadow:none}
+.ash-home .workspace-tool-panel textarea{padding:13px 15px;width:100%;font-size:16px;line-height:1.7}
+.ash-home .workspace-tool-panel input,.ash-home .workspace-tool-panel select{min-height:44px;padding:9px 12px}
+.ash-home .workspace-tool-panel select:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .workspace-tool-panel input[type="checkbox"]{min-height:0;width:18px;height:18px;padding:0;accent-color:var(--home-indigo)}
+.ash-home .workspace-tool-panel .ash-memory-toggle{padding:22px;background:var(--ash-surface);border-bottom:1px solid var(--ash-border);border-radius:21px 21px 0 0}
+.ash-home .workspace-tool-panel .ash-memory-toggle strong{font-size:20px}
+.ash-home .workspace-tool-panel .ash-memory-content{padding:23px}
+.ash-home .workspace-tool-panel .ash-memory-toggle span span,.ash-home .workspace-tool-panel .ash-memory-content p{font-size:14px}
+.ash-home .workspace-tool-panel .ash-memory-help,.ash-home .workspace-tool-panel .ash-memory-boundary,.ash-home .workspace-tool-panel .ash-memory-content label{font-size:13px;line-height:1.7}
+.ash-home .workspace-tool-panel .ash-memory-section-heading{gap:14px;flex-wrap:wrap}
+.ash-home .workspace-tool-panel .ash-memory-section-heading h3{font-size:18px}
+.ash-home .workspace-tool-panel .ash-memory-editor{margin-top:18px}
+.ash-home .workspace-tool-panel .ash-memory-content input[type="search"]{font-size:16px}
+.ash-home .workspace-tool-panel .ash-organizer{padding:25px;background:var(--ash-surface)}
+.ash-home .workspace-tool-panel .ash-organizer-heading{gap:14px;flex-wrap:wrap}
+.ash-home .workspace-tool-panel .ash-organizer-heading h2{font-size:23px}
+.ash-home .workspace-tool-panel .ash-organizer-heading p,.ash-home .workspace-tool-panel .ash-organizer-intro,.ash-home .workspace-tool-panel .ash-organizer-form>label{font-size:14px}
+.ash-home .workspace-tool-panel .ash-organizer-avatar{background:var(--ash-surface);color:var(--home-indigo)}
+.ash-home .workspace-tool-panel .ash-organizer-review-label{font-size:12px;background:var(--ash-surface);color:var(--ash-accent);border-color:var(--ash-border);white-space:normal}
+.ash-home .workspace-tool-panel .ash-organizer-intro{margin:18px 0;line-height:1.8}
+.ash-home .workspace-tool-panel .ash-organizer-form-bottom{flex-wrap:wrap;align-items:center}
+.ash-home .workspace-tool-panel .ash-organizer-form-bottom>p{font-size:12px;max-width:530px}
+.ash-home .workspace-tool-panel .ash-organizer-examples button{min-height:40px;padding:8px 12px;font-size:13px;background:var(--ash-surface);color:var(--ash-accent);border-color:var(--ash-border)}
+.ash-home .workspace-tool-panel .ash-organizer-reply,.ash-home .workspace-tool-panel .ash-organizer-owner-request{font-size:15px;line-height:1.8}
+.ash-home .workspace-tool-panel .ash-organizer-request-heading,.ash-home .workspace-tool-panel .ash-organizer-state,.ash-home .workspace-tool-panel .ash-organizer-owner-request strong{font-size:12px}
+.ash-home .workspace-tool-panel .ash-organizer-change h3{font-size:17px}
+.ash-home .workspace-tool-panel .ash-organizer-field dt,.ash-home .workspace-tool-panel .ash-organizer-field dd,.ash-home .workspace-tool-panel .ash-organizer-detail,.ash-home .workspace-tool-panel .ash-organizer-receipt p,.ash-home .workspace-tool-panel .ash-organizer-receipt li{font-size:14px}
+.ash-home .workspace-tool-panel .ash-organizer-loading,.ash-home .workspace-tool-panel .ash-organizer-error,.ash-home .workspace-tool-panel .ash-organizer-notice{font-size:14px}
+.ash-home .workspace-tool-panel .ash-organizer-boundary{font-size:12px;margin-top:22px}
+@media(max-width:640px){.ash-home .workspace-tabs{gap:5px;padding:5px;border-radius:15px}.ash-home .workspace-tabs>button{flex-basis:calc(50% - 5px);padding:9px 8px;font-size:14px;gap:7px}.ash-home .workspace-scope{gap:4px;margin-bottom:16px}.ash-home .workspace-tool-panel .ash-memory-content,.ash-home .workspace-tool-panel .ash-memory-toggle,.ash-home .workspace-tool-panel .ash-organizer{padding:18px}.ash-home .workspace-tool-panel .ash-organizer-heading h2{font-size:21px}.ash-home .workspace-tool-panel .ash-organizer-review-label{margin-left:0}.ash-home .workspace-tool-panel .ash-organizer-form-bottom>p{max-width:none}.ash-home .workspace-tool-panel .ash-organizer-form-bottom>.button{width:100%}.ash-home .workspace-connections-link>button{font-size:13px}}

@@ -1,0 +1,13 @@
+/.git/
+.env*
+/data/
+/node_modules/
+/.next/
+/.next-desktop/
+/desktop/
+/dist/
+/scripts/desktop/
+/tests/
+/test-results/
+/docs/
+*.tsbuildinfo

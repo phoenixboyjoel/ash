@@ -1,0 +1,9 @@
+{
+  "id": "ash-shared-memory",
+  "name": "Ash shared memory",
+  "description": "Supplies private, source-attributed ASH memory and read-only project/context lookup for eligible background work.",
+  "contracts": { "tools": ["ash_shared_context_lookup"] },
+  "toolMetadata": { "ash_shared_context_lookup": { "profiles": ["coding"] } },
+  "activation": { "onStartup": true },
+  "configSchema": { "type": "object", "additionalProperties": false }
+}

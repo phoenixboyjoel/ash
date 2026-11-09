@@ -1,0 +1,36 @@
+/* ASH dark palette, matched to the owner Activity reference (2026-11-06). */
+:root {
+  --ash-canvas: #171d28;
+  --ash-surface: #1c222e;
+  --ash-raised: #242c3b;
+  --ash-inset: #121721;
+  --ash-text: #e5e8ef;
+  --ash-muted: #a8b0c3;
+  --ash-subtle: #9ba7bc;
+  --ash-border: #303747;
+  --ash-control-border: #65728b;
+  --ash-accent: #beacff;
+  --ash-accent-soft: #2b2741;
+  --ash-accent-solid: #6554c0;
+  --ash-accent-hover: #7563d1;
+  --ash-on-accent: #ffffff;
+  --ash-success: #9ee7c8;
+  --ash-success-soft: #203832;
+  --ash-warning: #f0c486;
+  --ash-warning-soft: #3b3024;
+  --ash-danger: #ffb4be;
+  --ash-danger-soft: #402a34;
+  --ash-info: #a8d9f2;
+  --ash-info-soft: #223445;
+  --ash-overlay: #080c14bb;
+  --ash-shadow: #05081155;
+  color-scheme: dark;
+}
+html { background: var(--ash-canvas); }
+body { color-scheme: dark; }
+::selection { background: var(--ash-accent-soft); color: var(--ash-text); }
+input, textarea, select { color-scheme: dark; accent-color: var(--ash-accent); }
+input::placeholder, textarea::placeholder { color: var(--ash-subtle); opacity: 1; }
+dialog { color: var(--ash-text); background: var(--ash-surface); }
+dialog::backdrop { background: var(--ash-overlay); }
+* { scrollbar-color: var(--ash-control-border) var(--ash-canvas); }

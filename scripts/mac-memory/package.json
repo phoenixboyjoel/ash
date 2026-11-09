@@ -1,0 +1,7 @@
+{
+  "name": "ash-shared-memory",
+  "version": "1.3.0",
+  "type": "module",
+  "private": true,
+  "openclaw": { "extensions": ["./index.mjs"] }
+}

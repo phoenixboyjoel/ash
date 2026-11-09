@@ -1,0 +1,17 @@
+.studio-connect-page{min-height:100dvh;padding:40px 22px 64px;background:var(--ash-surface);color:var(--ash-text);display:flex;flex-direction:column;align-items:center}
+.studio-connect-brand{display:flex;align-items:center;gap:12px;align-self:flex-start;margin:0 0 40px;letter-spacing:.02em;font-size:24px}
+.studio-connect-brand>span{width:45px;height:45px;display:grid;place-items:center;background:var(--ash-accent-solid);border-radius:13px;color:var(--ash-on-accent);font-weight:800;font-size:29px;box-shadow:0 5px 16px var(--ash-shadow)}
+.studio-connect-card{width:100%;max-width:540px;background:var(--ash-surface);border:1px solid var(--ash-border);border-radius:28px;padding:36px;box-shadow:0 12px 40px var(--ash-shadow)}
+.studio-connect-symbol{width:60px;height:60px;display:grid;place-items:center;background:var(--ash-surface);border-radius:18px;color:var(--ash-accent);margin-bottom:24px}
+.studio-connect-eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ash-muted);font-weight:700}
+.studio-connect-card h1{font-size:32px;line-height:1.2;letter-spacing:-1px;margin:10px 0 14px}
+.studio-connect-intro{font-size:16px;line-height:1.65;color:var(--ash-muted)}
+.studio-connect-account{display:flex;gap:12px;align-items:center;margin:25px 0;padding:16px;background:var(--ash-surface);border:1px solid var(--ash-border);border-radius:13px;color:var(--ash-accent);min-width:0}
+.studio-connect-account>div{min-width:0}.studio-connect-account span{display:block;font-size:12px;color:var(--ash-muted);margin-bottom:3px}.studio-connect-account strong{font-size:15px;overflow-wrap:anywhere}
+.studio-connect-button{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:14px;border:0;border-radius:12px;background:var(--ash-accent-solid);color:var(--ash-on-accent);font-size:16px;font-weight:650;padding:13px 18px}
+.studio-connect-button:hover:not(:disabled){background:var(--ash-accent-solid)}.studio-connect-button:focus-visible{outline:3px solid var(--ash-accent);outline-offset:4px}
+.studio-connect-help{font-size:13px;line-height:1.65;color:var(--ash-muted);margin-top:14px;overflow-wrap:anywhere}
+.studio-connect-notice{padding:14px;margin-bottom:20px;background:var(--ash-surface);border:1px solid var(--ash-border);border-radius:12px;color:var(--ash-warning);font-size:14px;line-height:1.6}
+.studio-connect-scope{border-top:1px solid var(--ash-border);padding-top:22px;margin-top:26px;font-size:13px;line-height:1.65}.studio-connect-scope>strong{font-size:14px}.studio-connect-scope p{color:var(--ash-muted);margin-top:6px}
+.studio-connect-footer{font-size:12px;color:var(--ash-muted);margin-top:24px;text-align:center}
+@media(max-width:480px){.studio-connect-page{padding:23px 15px 38px}.studio-connect-brand{margin-bottom:26px}.studio-connect-card{padding:25px 22px;border-radius:22px}.studio-connect-card h1{font-size:28px}.studio-connect-account{padding:13px;gap:9px}}

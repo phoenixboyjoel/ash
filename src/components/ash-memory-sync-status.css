@@ -1,0 +1,19 @@
+.ash-memory-sync { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--ash-surface); min-width: 0; }
+.ash-memory-sync-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.ash-memory-sync-heading > svg { color: var(--blue); flex-shrink: 0; }
+.ash-memory-sync-heading h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.ash-memory-sync-state { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ash-memory-sync-state svg { flex-shrink: 0; }
+.ash-memory-sync p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.ash-memory-sync .ash-memory-sync-time { margin-top: 4px; }
+.ash-memory-sync.is-current .ash-memory-sync-state { color: var(--ash-success); }
+.ash-memory-sync.needs-attention { background: var(--ash-surface); border-color: var(--ash-border); }
+.ash-memory-sync.needs-attention .ash-memory-sync-state { color: var(--ash-warning); }
+.ash-memory-sync-details { margin-top: 9px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.ash-memory-sync-details summary { cursor: pointer; width: fit-content; }
+.ash-memory-sync-details summary:focus-visible { outline: 3px solid var(--ash-accent); outline-offset: 3px; }
+@media (max-width: 560px) {
+  .ash-memory-sync { padding: 12px; }
+  .ash-memory-sync-state { flex-basis: 100%; margin-left: 24px; }
+  .ash-memory-sync-details summary { padding: 8px 0; }
+}
