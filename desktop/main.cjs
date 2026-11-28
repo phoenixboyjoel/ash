@@ -320,7 +320,9 @@ async function startBackend() {
   if (startup) return startup;
   startup = (async () => {
     log('starting');
-    const { profile, personalEnv } = await readOwnerProfile();
+    const { readRemoteConfiguration, remoteClientProfile } = require('./remote-backend.cjs');
+    const remoteConfiguration = readRemoteConfiguration();
+    const { profile, personalEnv } = remoteConfiguration ? remoteClientProfile(remoteConfiguration) : await readOwnerProfile();
     if (quitting) return;
     if (!await portAvailable()) throw new Error('port_in_use');
     const root = resources();
@@ -356,7 +358,7 @@ async function startBackend() {
         if (quitting || childFailed) break;
         // Save only the workspace that actually started. Failed selections must
         // never replace the last successful recovery pointer.
-        try { await rememberProfile(localRoot, profile); log('profile', 'profile_backup_saved'); }
+        try { if (!remoteConfiguration) await rememberProfile(localRoot, profile); log('profile', 'profile_backup_saved'); }
         catch { log('profile', 'profile_backup_failed'); }
         ready = true; log('ready');
         await window.loadURL(`${ORIGIN}/daybook`);

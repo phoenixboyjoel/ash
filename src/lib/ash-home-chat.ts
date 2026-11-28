@@ -1,6 +1,6 @@
 import { createAshChatHandlers, createAshChatService, type AshHomeChatAdapter } from './ash-chat';
 import { ASH_HOME_CHAT_KEY } from './ash-chat-store';
-import { getAshConnectionStatus, runAshTurn } from './ash-codex';
+import { getMainAshConnectionStatus as getAshConnectionStatus, runMainAshTurn as runAshTurn } from './ash-main-runtime';
 import { getDaybookSource } from './daybook-source';
 import { getCatalogState } from './ash-catalog-store';
 import { OWNER_ID, StoreError } from './store';

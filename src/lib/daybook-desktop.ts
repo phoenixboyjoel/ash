@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { Transaction } from '@libsql/client';
 import { z } from 'zod';
 import { AuthError } from './auth';
-import { db, defaultSettings, itemSchema, OWNER_ID, settingsSchema, StoreError } from './store';
+import { db, defaultSettings, itemSchema, OWNER_ID, settingsSchema, StoreError, withExistingReadTransaction } from './store';
 import type { CalendarEvent } from './google';
 import type { OrganizerItem } from './types';
 import { readSavedDrive, type GoogleDriveSnapshot } from './google-drive';
@@ -95,18 +96,28 @@ export async function revokeDesktopDevice(ownerId: string, deviceId: string, now
   return { revoked: true };
 }
 
+const snapshotTables = ['owners', 'items', 'settings'] as const;
+type SnapshotReader = Pick<Transaction, 'execute'>;
+
 /** Bearer credentials authorize this one read endpoint only; browser cookie authentication is unchanged. */
-export async function requireDesktopReader(request: Request, now = Date.now()) {
+function desktopReaderToken(request: Request) {
   if (request.method !== 'GET' || new URL(request.url).pathname !== '/api/desktop/snapshot') throw new AuthError('This device can only read a Daybook snapshot.', 403);
   const authorization = request.headers.get('authorization') || '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!tokenPattern.test(token)) throw new AuthError('Connect this device to Daybook again.');
-  const result = await (await ensureDesktopTables()).execute({
+  return token;
+}
+async function verifyDesktopReader(reader: SnapshotReader, token: string, now: number) {
+  const result = await reader.execute({
     sql: `SELECT d.owner_id FROM desktop_devices d JOIN owners o ON o.id=d.owner_id
       WHERE d.token_hash=? AND d.scope=? AND d.owner_id=? AND d.revoked_at IS NULL AND d.expires_at>?`,
     args: [tokenHash(token), SCOPE, OWNER_ID, new Date(now).toISOString()] });
   if (!result.rows.length) throw new AuthError('Connect this device to Daybook again.');
   return OWNER_ID;
+}
+export async function requireDesktopReader(request: Request, now = Date.now()) {
+  const token = desktopReaderToken(request);
+  return withExistingReadTransaction(['owners', 'desktop_devices'], tx => verifyDesktopReader(tx, token, now));
 }
 
 function sourceOrigin() {
@@ -140,9 +151,21 @@ function parseSaved<T>(payload: unknown, schema: z.ZodType<T>): T {
 /** Consistent cached-data read: no provider requests, sync helpers, or organizer mutations. */
 export async function readDesktopSnapshot(ownerId: string, now = Date.now()): Promise<DaybookSnapshot> {
   ownerOnly(ownerId);
+  return withExistingReadTransaction(snapshotTables, tx => readSnapshotInTransaction(tx, ownerId, now));
+}
+
+/** Authorize the scoped bearer and read the data in the same existing read transaction. */
+export async function readAuthorizedDesktopSnapshot(request: Request, now = Date.now()): Promise<DaybookSnapshot> {
+  const token = desktopReaderToken(request);
+  return withExistingReadTransaction([...snapshotTables, 'desktop_devices'], async tx => {
+    const owner = await verifyDesktopReader(tx, token, now);
+    return readSnapshotInTransaction(tx, owner, now);
+  });
+}
+
+async function readSnapshotInTransaction(tx: SnapshotReader, ownerId: string, now: number): Promise<DaybookSnapshot> {
+  ownerOnly(ownerId);
   const origin = sourceOrigin();
-  const tx = await (await db()).transaction('read');
-  try {
     const owner = await tx.execute({ sql: 'SELECT id FROM owners WHERE id=?', args: [ownerId] });
     if (!owner.rows.length) throw new AuthError('Connect this device to Daybook again.');
     const size = (await tx.execute({ sql: 'SELECT COUNT(*) AS count,COALESCE(SUM(length(CAST(payload AS BLOB))),0) AS bytes FROM items WHERE owner_id=?', args: [ownerId] })).rows[0];
@@ -198,8 +221,5 @@ export async function readDesktopSnapshot(ownerId: string, now = Date.now()): Pr
     // never provider credentials, document contents, or saved passwords.
     snapshot.drive = await readSavedDrive(tx, ownerId, now);
     if (Buffer.byteLength(JSON.stringify(snapshot), 'utf8') > MAX_DAYBOOK_SNAPSHOT_BYTES) throw new StoreError('Daybook’s snapshot is too large for this connection. The prior snapshot can still be used.', 503);
-    await tx.rollback();
     return snapshot;
-  } catch (error) { await tx.rollback().catch(() => {}); throw error; }
-  finally { tx.close(); }
 }

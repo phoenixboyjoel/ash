@@ -55,6 +55,7 @@ const stagedFiles=await files(backend);
 if(stagedFiles.some(excluded))throw new Error('Private or development files found in desktop staging.');
 await stat(path.join(backend,'server.js'));
 const runtime=path.join(fresh,'runtime');await mkdir(runtime);
+await cp(path.join(desktop,'remote-backend.cjs'),path.join(runtime,'remote-backend.cjs'));
 const base=`https://nodejs.org/dist/v${nodeVersion}/`;
 const checksums=(await fetchBytes(base+'SHASUMS256.txt',256000)).toString('utf8');
 const match=checksums.split(/\r?\n/).map(line=>line.trim().split(/\s+/)).find(parts=>parts[1]==='win-x64/node.exe');

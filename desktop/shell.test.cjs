@@ -137,7 +137,7 @@ test('owned backend stops on an explicit quit and on parent IPC disconnect', asy
   try {
     for (const disconnect of [false, true]) {
       const child = fork(path.join(__dirname, 'backend.cjs'), [entry], { execPath: process.execPath,
-        env: backendEnvironment({}, TOKEN), stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+        env: backendEnvironment({ USERPROFILE: directory, HOME: directory }, TOKEN), stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
       const timer = setTimeout(() => child.kill(), 5000);
       try {
         await new Promise((resolve, reject) => { child.once('message', resolve); child.once('error', reject); child.once('exit', code => reject(new Error(`Early fixture exit ${code}`))); });
@@ -154,7 +154,8 @@ test('a backend launched without its owning IPC channel refuses to start', async
   const entry = path.join(directory, 'server.js'), marker = path.join(directory, 'unexpected');
   await fs.writeFile(entry, `require('node:fs').writeFileSync(${JSON.stringify(marker)},'unexpected');`, 'utf8');
   try {
-    const child = spawn(process.execPath, [path.join(__dirname, 'backend.cjs'), entry], { env: backendEnvironment({}, TOKEN), stdio: 'ignore', windowsHide: true });
+    const child = spawn(process.execPath, [path.join(__dirname, 'backend.cjs'), entry], {
+      env: backendEnvironment({ USERPROFILE: directory, HOME: directory }, TOKEN), stdio: 'ignore', windowsHide: true });
     const code = await new Promise(resolve => child.once('exit', resolve));
     assert.equal(code, 1); await assert.rejects(fs.stat(marker), { code: 'ENOENT' });
   } finally { await removeFixture(directory); }
@@ -311,12 +312,12 @@ async function desktopHarness(options = {}) {
           settings.report(options.missingProfile ? 'profile_pointers_missing' : 'profile_pointers_both');
           return path.join(directory, 'ASH');
         },
-        resolveOwnerProfile: async (_root, settings) => {
+        resolveOwnerProfile: options.resolveOwnerProfile ?? (async (_root, settings) => {
           if (options.missingProfile && !reconnected) throw new Error('profile_missing');
           await settings.validateDatabase(path.join(directory, 'personal.db'));
           settings.report(options.recoveredProfile ? 'profile_recovered' : 'profile_primary');
           return { profile: { version: 1, environmentModule, workingDirectory: directory }, personalEnv: options.personalEnv || {}, recovered: !!options.recoveredProfile };
-        },
+        }),
         rememberProfile: async (root, profile) => {
           if (options.backupFails) throw new Error('fixture backup failure');
           savedProfiles.push({ root, profile });
@@ -327,6 +328,10 @@ async function desktopHarness(options = {}) {
           await settings.validateDatabase(path.join(directory, 'personal.db'));
           reconnected = true;
         },
+      }
+      : id === './remote-backend.cjs' ? {
+        readRemoteConfiguration: () => options.remoteClient ? { version: 1, enabled: true, workingDirectory: directory } : null,
+        remoteClientProfile: config => require('./remote-backend.cjs').remoteClientProfile(config, fakeProcess.env),
       }
       : id === './policy.cjs' ? { ...actualPolicy, portAvailable: async () => true, probeReadiness: readyProbe }
         : require(id);
@@ -359,6 +364,20 @@ test('startup records sanitized root selection and Windows query outcome before 
       assert.equal(harness.children.length, 1);
     } finally { await harness.cleanup(); }
   }
+});
+
+test('remote shell startup opens the workspace without consulting the retired owner profile', async t => {
+  const retiredProfile = t.mock.fn(() => { throw new Error('The retired profile was accessed'); });
+  const harness = await desktopHarness({ remoteClient: true, resolveOwnerProfile: retiredProfile });
+  try {
+    assert.equal(retiredProfile.mock.callCount(), 0);
+    assert.equal(harness.databaseProbes.length, 0);
+    assert.equal(harness.savedProfiles.length, 0);
+    assert.equal(harness.children.length, 1);
+    assert.equal(harness.children[0].workingDirectory, harness.directory);
+    assert.equal(harness.children[0].environment.DATABASE_URL, undefined);
+    assert.equal(harness.windows[0].url, 'http://127.0.0.1:3048/daybook');
+  } finally { await harness.cleanup(); }
 });
 
 test('startup pins the validated workspace even after standalone backend changes its cwd', async () => {

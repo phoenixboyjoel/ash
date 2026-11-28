@@ -4,6 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AshMemorySnapshot } from '../../src/lib/ash-memory-snapshot';
+import type { AshMemoryVaultNote } from '../../src/lib/ash-memory-vault';
+import { invokeCentral, readCentralConfig } from '../ash-server/central-client.mjs';
+import { acquireAshMemoryVaultOperation, AshMemoryVaultOperationError } from '../../src/lib/ash-memory-vault-operation';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -29,7 +32,9 @@ class CliError extends Error {
 }
 function fail(code: string, message: string): never { throw new CliError(code, message); }
 interface Options { command: string; vault: string; environment: string; file?: string; project?: string; query?: string }
-interface Output { out?: (value: string) => void; err?: (value: string) => void }
+interface Output { out?: (value: string) => void; err?: (value: string) => void; snapshot?: (value: AshMemorySnapshot) => void }
+/** Internal, server-validated transfer; never parsed from raw CLI flags. */
+export type RemoteMemoryTransfer = { registeredProfile: true; remember?: { identity: string; text: string }; apply?: AshMemoryVaultNote };
 
 function parse(argv: string[]): Options {
   const flags: Record<string, string> = {}, positional: string[] = [];
@@ -143,25 +148,27 @@ async function loadExistingEnvironment(filename: string) {
   if (!isDesktopRuntime()) fail('environment_invalid', 'The existing local ASH settings are incomplete or belong to a hosted runtime.');
 }
 
-export async function runAshMemoryCli(argv: string[], output: Output = {}): Promise<number> {
+export async function runAshMemoryCli(argv: string[], output: Output = {}, transfer?: RemoteMemoryTransfer): Promise<number> {
   const out = output.out ?? (value => process.stdout.write(value + '\n'));
   const err = output.err ?? (value => process.stderr.write(value + '\n'));
   const original = { ...process.env };
-  let close: (() => void) | undefined, saved = false;
+  let close: (() => void) | undefined, saved = false, releaseOperation: (() => Promise<void>) | undefined;
   try {
     const options = parse(argv);
     if (options.command === 'help') { out(HELP); return 0; }
     await safePath(options.vault, true);
+    if (['sync', 'remember', 'apply'].includes(options.command)) releaseOperation = await acquireAshMemoryVaultOperation(options.vault);
     const vault = await import('../../src/lib/ash-memory-vault');
     if (options.command === 'search') {
       if (!options.query || options.query.length > 200) fail('arguments', 'Use a search query of 1–200 characters.');
       const results = await vault.searchAshMemoryVault(options.vault, options.query);
       out(JSON.stringify({ snapshotOnly: true, note: 'Saved Markdown copy; run sync to reflect recent edits and forgetting.', results })); return 0;
     }
-    await loadExistingEnvironment(options.environment);
+    if (transfer) await (await import('../ash-cli/profile')).loadCliProfile();
+    else await loadExistingEnvironment(options.environment);
     const store = await import('../../src/lib/store'); close = store.closeDatabase;
     // A library caller may have used a different test/profile database; never retain its singleton across profiles.
-    close();
+    close(); store.configureCliDatabaseWait();
     const { getDaybookSource } = await import('../../src/lib/daybook-source');
     const memory = await import('../../src/lib/ash-memory');
     async function source(expected?: string) {
@@ -183,16 +190,15 @@ export async function runAshMemoryCli(argv: string[], output: Output = {}): Prom
       out(JSON.stringify({ connected: true, sourceStale: initial.state.stale, vaultExists, ...exported.coverage })); return 0;
     }
     if (options.command === 'sync') {
-      const result = await vault.publishAshMemoryVault(options.vault, await snapshot(initial.scope.sourceOrigin));
+      const exported = await snapshot(initial.scope.sourceOrigin);
+      const result = await vault.publishAshMemoryVault(options.vault, exported); output.snapshot?.(exported);
       out(JSON.stringify({ synced: true, sourceStale: initial.state.stale, ...result })); return 0;
     }
     if (options.command === 'remember') {
-      const filename = await safePath(options.file!);
+      const filename = transfer?.remember?.identity ?? await safePath(options.file!);
       // Managed documents must be edited/applied with their revision metadata, never re-imported as a new note.
-      const relative = path.relative(options.vault, filename);
-      if (!relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) && relative.split(path.sep)[0]?.toLowerCase() !== '00-inbox')
-        fail('note_format', 'Use a 00-Inbox/plain note for remember, or apply an existing managed memory.');
-      const text = await readPlainNote(filename), id = noteId(initial.scope.sourceOrigin, filename);
+      if (!transfer?.remember) checkRememberPath(options.vault, filename);
+      const text = transfer?.remember?.text ?? await readPlainNote(filename), id = noteId(initial.scope.sourceOrigin, filename);
       const current = await source(initial.scope.sourceOrigin);
       const active = (await snapshot(initial.scope.sourceOrigin)).entries.find(entry => entry.id === id);
       const existing = (await (await store.db()).execute({ sql: 'SELECT forgotten FROM ash_memories WHERE owner_id=? AND source_origin=? AND id=?', args: [store.OWNER_ID, current.scope.sourceOrigin, id] })).rows[0];
@@ -202,14 +208,18 @@ export async function runAshMemoryCli(argv: string[], output: Output = {}): Prom
       if (remembered.forgotten || remembered.text !== text || remembered.projectId !== (options.project ?? null))
         fail('memory_conflict', 'This memory changed in ASH while it was being saved. Check its current state before trying again.');
       saved = true;
-      const result = await vault.publishAshMemoryVault(options.vault, await snapshot(initial.scope.sourceOrigin));
+      const exported = await snapshot(initial.scope.sourceOrigin);
+      output.snapshot?.(exported);
+      const result = await vault.publishAshMemoryVault(options.vault, exported);
       out(JSON.stringify({ saved: true, repeated: !!active, vaultUpdated: true, ...result })); return 0;
     }
-    const note = await vault.readAshMemoryVaultNote(options.vault, options.file!);
+    const note = transfer?.apply ?? await vault.readAshMemoryVaultNote(options.vault, options.file!);
     const current = await source(note.sourceOrigin);
     const active = (await snapshot(note.sourceOrigin)).entries.find(entry => entry.id === note.id);
     if (!active) fail('memory_forgotten', 'This memory is forgotten, missing, or belongs to another source. It was not restored.');
     if (active.projectId !== note.projectId) fail('memory_conflict', 'The memory project changed in ASH. Resolve the edited note before applying it.');
+    if (active.source?.kind !== note.source?.kind || active.source?.id !== note.source?.id || active.isCorrection !== note.isCorrection)
+      fail('memory_conflict', 'The memory provenance changed in ASH. Resolve the edited note before applying it.');
     let repeated = false, unchanged = false;
     if (active.revision === note.revision) {
       if (active.text === note.text) unchanged = true;
@@ -220,8 +230,9 @@ export async function runAshMemoryCli(argv: string[], output: Output = {}): Prom
     } else if (active.revision === note.revision + 1 && active.text === note.text) repeated = true;
     else fail('memory_conflict', 'This memory changed in ASH. Your edited file was preserved; resolve the revision conflict before applying it.');
     saved = true;
-    await vault.acknowledgeAshMemoryVaultNote(options.vault, options.file!, note.hash);
-    const result = await vault.publishAshMemoryVault(options.vault, await snapshot(note.sourceOrigin));
+    if (!transfer?.apply) await vault.acknowledgeAshMemoryVaultNote(options.vault, options.file!, note.hash);
+    const exported = await snapshot(note.sourceOrigin); output.snapshot?.(exported);
+    const result = await vault.publishAshMemoryVault(options.vault, exported);
     out(JSON.stringify({ saved: true, repeated, unchanged, vaultUpdated: true, ...result })); return 0;
   } catch (error) {
     if (saved) {
@@ -229,7 +240,7 @@ export async function runAshMemoryCli(argv: string[], output: Output = {}): Prom
         message: 'The memory is saved in ASH, but the Markdown update was not completed. Keep the edited file; retry the same command to finish safely.' }));
       return 2;
     }
-    const known = error instanceof CliError;
+    const known = error instanceof CliError || error instanceof AshMemoryVaultOperationError;
     err(JSON.stringify({ ok: false, code: known ? error.code : 'memory_command_failed',
       message: known ? error.message : 'The memory operation could not be confirmed. Keep your files and check the local profile, note format, or conflicting edits before retrying.' }));
     return 1;
@@ -237,9 +248,73 @@ export async function runAshMemoryCli(argv: string[], output: Output = {}): Prom
     close?.();
     for (const key of Object.keys(process.env)) if (!(key in original)) delete process.env[key];
     Object.assign(process.env, original);
+    if (releaseOperation) await releaseOperation().catch(() => {});
+  }
+}
+
+function checkRememberPath(vault: string, filename: string) {
+  const relative = path.relative(vault, filename);
+  if (!relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) && relative.split(path.sep)[0]?.toLowerCase() !== '00-inbox')
+    fail('note_format', 'Use a 00-Inbox/plain note for remember, or apply an existing managed memory.');
+}
+
+/** CLI entry boundary: once installed, never load the legacy PC profile/database. */
+export async function runAshMemoryEntrypoint(argv: string[], output: Output = {}, transport = { read: readCentralConfig, invoke: invokeCentral }): Promise<number> {
+  const out = output.out ?? (value => process.stdout.write(value + '\n'));
+  const err = output.err ?? (value => process.stderr.write(value + '\n'));
+  let saved = false, releaseOperation: (() => Promise<void>) | undefined;
+  try {
+    const options = parse(argv);
+    if (options.command === 'help') { out(HELP); return 0; }
+    const central = transport.read();
+    if (!central) return await runAshMemoryCli(argv, output);
+    if (argv.includes('--environment')) fail('arguments', 'The central Mac profile cannot be overridden.');
+    await safePath(options.vault, true);
+    if (['sync', 'remember', 'apply'].includes(options.command)) releaseOperation = await acquireAshMemoryVaultOperation(options.vault);
+    const vault = await import('../../src/lib/ash-memory-vault');
+    const request: Record<string, unknown> = { kind: 'memory-cli', command: options.command };
+    let edited: AshMemoryVaultNote | undefined;
+    if (options.command === 'search') request.query = options.query;
+    if (options.command === 'remember') {
+      const filename = await safePath(options.file!);
+      checkRememberPath(options.vault, filename);
+      request.sourceIdentity = filename.toLowerCase();
+      request.text = await readPlainNote(filename);
+      if (options.project) request.project = options.project;
+    }
+    if (options.command === 'apply') {
+      request.file = options.file;
+      edited = await vault.readAshMemoryVaultNote(options.vault, options.file!);
+      request.note = edited;
+    }
+    const result = await transport.invoke(central, request);
+    saved = ['remember', 'apply'].includes(options.command) && (result.code === 0 || result.code === 2);
+    if (result.snapshot && (result.code === 0 || saved)) {
+      const snapshot = (await import('../../src/lib/ash-memory-snapshot')).validateAshMemorySnapshot(result.snapshot);
+      if (edited && saved) {
+        const current = snapshot.entries.find(entry => entry.id === edited!.id);
+        // Do not acknowledge a different/newer concurrent edit, even if the original save was confirmed.
+        if (!current || snapshot.sourceOrigin !== edited.sourceOrigin || current.text !== edited.text || current.projectId !== edited.projectId ||
+            ![edited.revision, edited.revision + 1].includes(current.revision) || current.isCorrection !== edited.isCorrection ||
+            current.source?.kind !== edited.source?.kind || current.source?.id !== edited.source?.id) throw new Error('central_revision_conflict');
+        await vault.acknowledgeAshMemoryVaultNote(options.vault, options.file!, edited.hash);
+      }
+      await vault.publishAshMemoryVault(options.vault, snapshot);
+    } else if (options.command === 'sync' && result.code === 0) throw new Error('central_snapshot_missing');
+    else if (saved && result.code === 0) throw new Error('central_snapshot_missing');
+    if (result.stdout) out(result.stdout.trimEnd());
+    if (result.stderr) err(result.stderr.trimEnd());
+    return result.code;
+  } catch (error) {
+    const known = error instanceof CliError || error instanceof AshMemoryVaultOperationError;
+    err(JSON.stringify(saved ? { saved: true, vaultUpdated: false, code: 'saved_vault_pending', message: 'Saved in central ASH, but the PC mirror was not updated. Preserve the edited file and retry the same command.' }
+      : { ok: false, code: known ? error.code : 'central_unavailable', message: known ? error.message : 'Central ASH did not confirm this operation. No retired PC database was opened. Check ASH before retrying any change.' }));
+    return saved ? 2 : 1;
+  } finally {
+    if (releaseOperation) await releaseOperation().catch(() => {});
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  void runAshMemoryCli(process.argv.slice(2)).then(code => { process.exitCode = code; });
+  void runAshMemoryEntrypoint(process.argv.slice(2)).then(code => { process.exitCode = code; });
 }

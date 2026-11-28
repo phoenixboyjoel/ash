@@ -3,6 +3,10 @@ import { isLocalAshRuntime } from './lib/runtime-mode';
 export async function register() {
   // Local connection maintenance is separate from hosted Google import schedules.
   if (process.env.NEXT_RUNTIME !== 'nodejs' || !isLocalAshRuntime()) return;
+  if (process.env.ASH_ROUTINES_ENABLED === '1' && process.env.ASH_DATA_HOST === 'mac') {
+    const { startAshRoutineRuntime } = await import('./lib/ash-routines-runtime');
+    await startAshRoutineRuntime();
+  }
   const { startAshMeetingWorker } = await import('./lib/ash-meetings');
   startAshMeetingWorker();
   if (process.env.ASH_DAYBOOK_AUTO_RENEW === '1') {

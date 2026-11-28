@@ -51,6 +51,27 @@ test('automatic checking waits for its interval and never connects projects',asy
  const service=createAshCatalog({env:()=>f.environment,now:()=>time,source:f.source,discover:async()=>{discoveries++;return {...obs(),observedAt:new Date(time).toISOString()};},connect:async()=>{connections++;throw Error('No writes');}});
  await service.tick();assert.equal(discoveries,0);time+=CATALOG_REFRESH_INTERVAL_MS;await service.tick();assert.equal(discoveries,1);assert.equal(connections,0);
 });
+test('Mac catalog discovery disabled retains saved views and declines both automatic and manual checks',async()=>{
+ const f=await fixture();f.environment.ASH_DATA_HOST='mac';f.environment.ASH_CATALOG_DISCOVERY_ENABLED='0';
+ let discovery=0,applies=0,writeRefresh=0;
+ const service=createAshCatalog({env:()=>f.environment,now:()=>Date.parse(stamp)+CATALOG_REFRESH_INTERVAL_MS+1,source:f.source,
+  discover:async()=>{discovery++;return obs();},apply:async(...args)=>{applies++;return applyCatalogObservation(...args);},
+  setRefresh:async()=>{writeRefresh++;throw Error('Should not write refresh state');}});
+ const before=await getCatalogState(origin),view=await service.view(origin);
+ assert.equal(view.enabled,true);assert.equal(view.automatic,false);assert.equal(view.refreshing,false);assert.equal(view.nextRefreshAt,null);
+ assert.equal(view.counts.connected,1);assert.equal(view.entries[0].summary,'Historical evidence');assert.match(view.lastError??'',/PC discovery is unavailable/i);
+ await service.tick();await assert.rejects(()=>service.refresh(origin),/PC discovery is unavailable/i);
+ const requestId=randomUUID(),response=await createAshCatalogHandlers(service).POST(req('POST',{action:'refresh',sourceOrigin:origin,requestId}));
+ assert.equal(response.status,200);const reply=await response.json();assert.equal(reply.requestId,requestId);assert.equal(reply.status,'failed');assert.match(reply.message,/PC discovery is unavailable/i);
+ assert.equal(discovery,0);assert.equal(applies,0);assert.equal(writeRefresh,0);assert.deepEqual(await getCatalogState(origin),before);
+});
+test('disabling discovery during a source read preserves its previous observation',async()=>{
+ const f=await fixture();let release!:()=>void,started!:()=>void,applies=0;const gate=new Promise<void>(resolve=>release=resolve),ready=new Promise<void>(resolve=>started=resolve);
+ const service=createAshCatalog({env:()=>f.environment,source:f.source,discover:async()=>{started();await gate;return obs();},apply:async(...args)=>{applies++;return applyCatalogObservation(...args);}});
+ const pending=service.refresh(origin);await ready;f.environment.ASH_CATALOG_DISCOVERY_ENABLED='0';release();
+ await assert.rejects(pending,/PC discovery is unavailable/i);assert.equal(applies,0);
+ assert.equal((await getCatalogState(origin)).entries[0].summary,'Historical evidence');
+});
 test('failed refresh preserves last good metadata and records a sanitized error',async()=>{
  const f=await fixture();const service=createAshCatalog({env:()=>f.environment,source:f.source,discover:async()=>{throw Error('private content must not become status');}});
  const before=await getCatalogState(origin);await assert.rejects(()=>service.refresh(origin));const after=await getCatalogState(origin);

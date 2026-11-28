@@ -9,13 +9,14 @@ import { exportAshMemorySnapshot, updateAshMemory } from './ash-memory';
 import { acknowledgeAshMemoryVaultNote, inspectAshMemoryVault, publishAshMemoryVault, readAshMemoryVaultNote,
   type AshMemoryVaultNote, type AshMemoryVaultInspection } from './ash-memory-vault';
 import type { AshMemorySnapshot } from './ash-memory-snapshot';
+import { acquireAshMemoryVaultOperation, AshMemoryVaultOperationError } from './ash-memory-vault-operation';
 
 export const ASH_MEMORY_VAULT_STABLE_MS = 30_000;
 export const ASH_MEMORY_VAULT_HEARTBEAT_MS = 90_000;
 const LEASE_MS = 90_000;
 export type AshMemoryVaultSyncReason = 'configuration' | 'source_unavailable' | 'source_changed' | 'vault_unavailable'
   | 'file_missing' | 'file_readonly' | 'file_provenance' | 'file_invalid' | 'file_changed' | 'memory_missing' | 'memory_conflict'
-  | 'changes_settling' | 'storage' | 'publication' | 'worker_stale' | 'lease_lost';
+  | 'changes_settling' | 'storage' | 'publication' | 'operation_busy' | 'worker_stale' | 'lease_lost';
 export interface AshMemoryVaultSyncConflict { file: string; reason: AshMemoryVaultSyncReason }
 export interface AshMemoryVaultSyncStatus {
   enabled: boolean; state: 'disabled' | 'waiting' | 'syncing' | 'current' | 'needs_review' | 'error';
@@ -39,7 +40,7 @@ const initialized = new WeakMap<Client, Promise<void>>();
 const exactDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
 const reasons = new Set<AshMemoryVaultSyncReason>(['configuration', 'source_unavailable', 'source_changed', 'vault_unavailable',
   'file_missing', 'file_readonly', 'file_provenance', 'file_invalid', 'file_changed', 'memory_missing', 'memory_conflict',
-  'changes_settling', 'storage', 'publication', 'worker_stale', 'lease_lost']);
+  'changes_settling', 'storage', 'publication', 'operation_busy', 'worker_stale', 'lease_lost']);
 function configuration(env: NodeJS.ProcessEnv): Configuration | null {
   if (env.ASH_MEMORY_VAULT_SYNC !== '1') return null;
   const safeLocal = (value: string) => path.isAbsolute(value) && !/^[\\/]{2}/.test(value) && !/[\0\r\n?#]/.test(value)
@@ -196,7 +197,10 @@ export function createAshMemoryVaultSync(dependencies: Dependencies = {}) {
         args: [state, reason ?? null, stamp, imported, exported, pending, conflicts.length, JSON.stringify(conflicts.slice(0, 20)),
           counts ? JSON.stringify(counts) : null, state, stamp, owner, selected.key, token, stamp] });
     }
+    let releaseOperation: (() => Promise<void>) | undefined;
     try {
+      try { releaseOperation = await acquireAshMemoryVaultOperation(selected.root); }
+      catch (error) { throw new SyncFailure(error instanceof AshMemoryVaultOperationError && error.code === 'central_operation_busy' ? 'operation_busy' : 'vault_unavailable'); }
       const initial = await snapshot();
       let inspection: AshMemoryVaultInspection;
       try {
@@ -279,6 +283,7 @@ export function createAshMemoryVaultSync(dependencies: Dependencies = {}) {
       const reason = error instanceof SyncFailure ? error.reason : 'storage';
       try { await finalize('error', reason); } catch { /* A lost lease/configuration must never overwrite another worker's outcome. */ }
     } finally {
+      if (releaseOperation) await releaseOperation().catch(() => {});
       await client.execute({ sql: 'UPDATE ash_memory_vault_sync SET lease_token=NULL,lease_expires_at=NULL WHERE owner_id=? AND config_key=? AND lease_token=?',
         args: [owner, selected.key, token] });
     }

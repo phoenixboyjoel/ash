@@ -27,6 +27,11 @@ test('opens only an exact saved source link after resolving its allowed local pa
  const f=fixture();assert.deepEqual(await openCatalogLink(f.body(),OWNER_ID,f.deps),{opened:true});
  assert.deepEqual(f.opened,[{file:f.entry.links[0].target,kind:'note'}]);assert.equal(f.reads(),2);
 });
+test('Mac central server cannot open a saved Windows location locally',async()=>{
+ const f=fixture();f.environment.ASH_DATA_HOST='mac';f.environment.ASH_CATALOG_DISCOVERY_ENABLED='0';
+ await assert.rejects(()=>openCatalogLink(f.body(),OWNER_ID,f.deps),/opening saved PC locations is unavailable/i);
+ assert.equal(f.resolutions(),0);assert.equal(f.opened.length,0);
+});
 test('arbitrary paths, unexpected fields, changed link targets and unknown owners cannot open',async()=>{
  const f=fixture();
  await assert.rejects(()=>openCatalogLink({...f.body(),target:'C:\\Other\\secret.md'},OWNER_ID,f.deps));

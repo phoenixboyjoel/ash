@@ -6,6 +6,7 @@ import {z} from 'zod';
 import {apiError,assertSameOrigin,json,readJson,requireOwner} from './auth';
 import {getDaybookSource,refreshDaybookSource} from './daybook-source';
 import {discoverAshCatalog} from './ash-catalog-discovery';
+import {catalogLocalEnvironment} from './ash-catalog-native';
 import {applyCatalogObservation,getCatalogState,setCatalogRefreshState} from './ash-catalog-store';
 import {connectCatalogEntries,markCatalogReviewed} from './ash-catalog-connect';
 import type {CatalogState,CatalogView} from './ash-catalog-types';
@@ -23,6 +24,8 @@ export function ashCatalogEnabled(env:NodeJS.ProcessEnv=process.env){
  try{const u=new URL(env.APP_URL??'');return env.ASH_CATALOG_ENABLED==='1'&&isLocalAshRuntime(env)
    &&['127.0.0.1','localhost','[::1]'].includes(u.hostname)&&['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash;}catch{return false;}
 }
+export function ashCatalogDiscoveryEnabled(env:NodeJS.ProcessEnv=process.env){return catalogLocalEnvironment(env);}
+const discoveryUnavailable='PC discovery is unavailable from this server. The last saved project catalog is still available; its source dates have not been changed.';
 function scoped(owner:string){if(owner!==OWNER_ID)throw new StoreError('Unknown owner.',403);}
 interface RefreshCoordination {running:{origin:string;promise:Promise<void>}|null}
 interface Dependencies{
@@ -51,14 +54,17 @@ export function createAshCatalog(deps:Dependencies={}){
    const project=entry.daybookProjectId?projects.get(entry.daybookProjectId):undefined;
    return {...entry,needsReview:!!entry.daybookProjectId&&!entry.reviewedAt&&(!project||project.status==='someday'),projectStatus:project?.status};
   });
-  return {...saved,entries,enabled:true,automatic:true,refreshing:coordination.running?.origin===origin||saved.refreshing,
-   nextRefreshAt:saved.observedAt?new Date(Date.parse(saved.observedAt)+CATALOG_REFRESH_INTERVAL_MS).toISOString():null,
+  const automatic=ashCatalogDiscoveryEnabled(env());
+  return {...saved,entries,enabled:true,automatic,refreshing:automatic&&(coordination.running?.origin===origin||saved.refreshing),
+   nextRefreshAt:automatic&&saved.observedAt?new Date(Date.parse(saved.observedAt)+CATALOG_REFRESH_INTERVAL_MS).toISOString():null,
+   lastError:automatic?saved.lastError:discoveryUnavailable,
    counts:{projects:entries.filter(e=>e.kind==='project').length,connected:entries.filter(e=>!!e.daybookProjectId).length,
     needsReview:entries.filter(e=>e.needsReview).length,collections:entries.filter(e=>e.kind==='collection').length,
     folders:entries.filter(e=>e.kind==='folder'||e.kind==='worktree').length,chats:saved.chats.length}};
  }
  async function refresh(origin:string,owner=OWNER_ID){
   await connected(origin,owner);
+  if(!ashCatalogDiscoveryEnabled(env()))throw new StoreError(discoveryUnavailable,503);
   if(coordination.running){if(coordination.running.origin!==origin)throw new StoreError('A different source is being checked. Try again shortly.',409);await coordination.running.promise;return view(origin,owner);}
   const captured=JSON.stringify([env().ASH_CATALOG_DESKTOP_FILE,env().ASH_CATALOG_VAULT_ROOT,env().ASH_CATALOG_PROJECT_ROOTS]);
   const promise=(async()=>{
@@ -66,6 +72,7 @@ export function createAshCatalog(deps:Dependencies={}){
    try{
     const observation=await discover({env,now});
     await connected(origin,owner);
+    if(!ashCatalogDiscoveryEnabled(env()))throw new StoreError(discoveryUnavailable,503);
     if(captured!==JSON.stringify([env().ASH_CATALOG_DESKTOP_FILE,env().ASH_CATALOG_VAULT_ROOT,env().ASH_CATALOG_PROJECT_ROOTS]))throw new StoreError('The catalog sources changed during the check.',409);
     await apply(origin,observation,owner);
     await setRefresh(origin,{refreshing:false,lastError:null},owner);
@@ -75,14 +82,19 @@ export function createAshCatalog(deps:Dependencies={}){
   return view(origin,owner);
  }
  async function tick(owner=OWNER_ID){
-  if(!ashCatalogEnabled(env()))return;
+  if(!ashCatalogDiscoveryEnabled(env()))return;
   const state=await source(owner);if(!state.sourceOrigin||!state.snapshot)return;
   const saved=await read(state.sourceOrigin,owner);
   if(!saved.observedAt||now()-Date.parse(saved.observedAt)>=CATALOG_REFRESH_INTERVAL_MS)await refresh(state.sourceOrigin,owner);
  }
  async function mutate(input:unknown,owner=OWNER_ID){
   const body=mutationSchema.parse(input);await connected(body.sourceOrigin,owner);
-  if(body.action==='refresh')return {requestId:body.requestId,status:'completed' as const,view:await refresh(body.sourceOrigin,owner)};
+  if(body.action==='refresh'){
+   // A disabled check has a definite, non-mutating outcome. Report it explicitly
+   // instead of surfacing an ambiguous HTTP 5xx to the client's receipt recovery.
+   if(!ashCatalogDiscoveryEnabled(env()))return {requestId:body.requestId,status:'failed' as const,message:discoveryUnavailable};
+   return {requestId:body.requestId,status:'completed' as const,view:await refresh(body.sourceOrigin,owner)};
+  }
   if(body.action==='connect'){
    const result=await connect(body.sourceOrigin,body.entryIds,body.requestId,owner);
    if(result.connected)await refreshSource(owner).catch(()=>{});
@@ -113,6 +125,7 @@ export async function openCatalogLink(input:unknown,owner=OWNER_ID,dependencies:
  const state=await read(body.sourceOrigin,owner),entry=state.entries.find(e=>e.id===body.entryId),link=entry?.links[body.linkIndex];
  if(!link||link.target!==body.expectedTarget)throw new StoreError('This project link changed. Check it again before opening.',409);
  if(link.kind!=='folder'&&link.kind!=='note')throw new StoreError('Use the original chat or website link directly.');
+ if(env.ASH_DATA_HOST==='mac')throw new StoreError('Opening saved PC locations is unavailable from this server. The saved path is still shown in the catalog.',503);
  let roots:string[];try{roots=z.array(z.string().min(3)).max(20).parse(JSON.parse(env.ASH_CATALOG_OPEN_ROOTS??'[]'));}catch{throw new StoreError('Local project locations are not configured.',503);}
  const capturedRoots=env.ASH_CATALOG_OPEN_ROOTS;
  if(!path.win32.isAbsolute(link.target)||/^(?:\\\\|\/\/)/.test(link.target)||!roots.some(root=>inside(link.target,root)))throw new StoreError('This location is outside the connected project folders.',403);

@@ -188,13 +188,13 @@ function SourceCatchUp({ sourceOrigin, timezone, onAsk }: Props) {
           <details className="ash-catchup-read"><summary>Read saved update</summary><p>{record.text}</p></details>
           {filter === 'snoozed' && record.snoozedUntil && <p className="ash-catchup-provenance">Returns {dateLabel(record.snoozedUntil, timezone)}</p>}
           <div className="ash-catchup-actions">
-            <button type="button" className="inline-link" disabled={locked || !canAsk || !record.sourceAvailable || record.forgotten} onClick={() => { if (currentView.installationId) onAsk({ id: crypto.randomUUID(), sourceOrigin, installationId: currentView.installationId, recordId: record.id, revision: record.revision, title: record.title }); }}><MessageCircle size={14} />Ask Ash</button>
+            <button type="button" className="inline-link" disabled={locked || !canAsk || !record.sourceAvailable || record.forgotten} onClick={() => { if (currentView.installationId) onAsk({ id: crypto.randomUUID(), sourceOrigin, installationId: currentView.installationId, recordId: record.id, revision: record.revision, title: record.title }); }}><MessageCircle size={14} />Ask ASHY</button>
             {filter === 'pending' ? <><button type="button" className="inline-link" disabled={locked} onClick={() => review(record, 'review')}><Check size={14} />Reviewed</button><button type="button" className="inline-link" disabled={locked} onClick={() => review(record, 'snooze')}><Clock3 size={14} />Snooze for a day</button></> : <button type="button" className="inline-link" disabled={locked} onClick={() => review(record, 'restore')}>Bring back to review</button>}
           </div>
         </article>)}
         {category !== 'all' && (offset > 0 || group.more) && <div className="ash-catchup-pagination"><button type="button" className="inline-link" disabled={offset === 0 || busy || loading} onClick={() => setOffset(Math.max(0, offset - 6))}>Previous</button><span>{group.total ? `${offset + 1}–${Math.min(offset + group.records.length, group.total)} of ${group.total}` : 'No updates'}</span><button type="button" className="inline-link" disabled={!group.more || group.nextOffset === null || busy || loading} onClick={() => setOffset(group.nextOffset!)}>Next</button></div>}
       </section>)}</div>
-      <p className="ash-catchup-help">These saved Mac references are not independently verified. Reviewed keeps Ash’s memory. Ask Ash adds a reference to your draft; you choose when to send.</p>
+      <p className="ash-catchup-help">These saved Mac references are not independently verified. Reviewed keeps Ash’s memory. Ask ASHY adds a reference to your draft; you choose when to send.</p>
     </>}
   </section>;
 }

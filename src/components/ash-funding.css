@@ -198,3 +198,65 @@
 .ash-home .funding-mail-overlap-note{display:inline-block;font-size:10px;background:var(--ash-raised);color:var(--ash-warning);border-radius:5px;padding:3px 7px;margin-top:7px}
 @media(max-width:640px){.ash-home .funding-mail-counts{grid-template-columns:1fr}.ash-home .funding-mail-review>summary{flex-wrap:wrap}.ash-home .funding-mail-heading{align-items:flex-start}.ash-home .funding-mail-heading>button{flex-shrink:0}}
 @media(max-width:640px){.ash-home .funding-stage-filters{gap:6px;margin-bottom:21px}.ash-home .funding-stage-filters>button{font-size:11px;padding:7px 9px}.ash-home .funding-primary-filters>label{min-width:150px;max-width:none}.ash-home .funding-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ash-home .funding-source-facts{grid-template-columns:1fr}.ash-home .funding-footnote{font-size:11px}}
+
+.ash-home .funding-view-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border:1px solid var(--ash-border);border-radius:13px;background:var(--ash-raised);margin-bottom:24px;width:fit-content;max-width:100%}
+.ash-home .funding-view-tabs>button{min-height:42px;padding:8px 17px;border-radius:9px;color:var(--ash-muted);font-size:13px;font-weight:550}
+.ash-home .funding-view-tabs>button:hover{color:var(--ash-text);background:var(--ash-surface)}
+.ash-home .funding-view-tabs>button[aria-selected=true],.ash-home .funding-view-tabs>button[aria-pressed=true]{background:var(--ash-surface);color:var(--ash-accent);box-shadow:0 2px 8px var(--ash-shadow)}
+.ash-home .funding-view-tabs>button:focus-visible,.ash-home .ash-routines-panel a:focus-visible,.ash-home .ash-routines-panel summary:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .funding-tab-panel[hidden]{display:none!important}
+.ash-home .funding-monitor-section,.ash-home .ash-routines-panel{background:var(--ash-surface);border:1px solid var(--ash-border);border-radius:18px;padding:24px;margin-bottom:24px;min-width:0}
+.ash-home .ash-routines-panel{padding:28px;max-width:1120px;margin-inline:auto}
+.ash-home .funding-monitor-heading{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:18px}
+.ash-home .funding-monitor-heading h1{font-size:32px;margin:10px 0 8px}
+.ash-home .funding-monitor-heading h2{font-size:21px;margin:0 0 7px}
+.ash-home .funding-monitor-heading h3{font-size:16px;margin:0}
+.ash-home .funding-monitor-heading p,.ash-home .ash-routine-card>p{color:var(--ash-muted);font-size:13px;line-height:1.7;margin:0;overflow-wrap:anywhere}
+.ash-home .ash-routines-panel .home-eyebrow{display:flex;gap:8px;align-items:center;color:var(--ash-accent)}
+.ash-home .funding-monitor-heading>svg{color:var(--ash-accent);flex-shrink:0}
+.ash-home .funding-health-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+.ash-home .funding-health-label{display:inline-flex;align-items:center;gap:6px;background:var(--ash-raised);border:1px solid var(--ash-border);border-radius:8px;color:var(--ash-muted);font-size:11px;line-height:1.5;padding:5px 8px}
+.ash-home .funding-health-label>svg{flex-shrink:0}
+.ash-home .funding-health-label.needs-attention{color:var(--ash-warning)}
+.ash-home .funding-monitor-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0;padding:18px 0;border-block:1px solid var(--ash-border)}
+.ash-home .funding-monitor-facts dt{font-size:11px;line-height:1.6;color:var(--ash-muted);margin-bottom:5px}
+.ash-home .funding-monitor-facts dd{font-size:13px;line-height:1.6;color:var(--ash-text);margin:0;overflow-wrap:anywhere}
+.ash-home .funding-status-note{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.8;padding:13px 16px;margin:14px 0;border:1px solid var(--ash-border);border-radius:11px;background:var(--ash-raised);color:var(--ash-muted);overflow-wrap:anywhere}
+.ash-home .funding-status-note>svg{flex-shrink:0;margin-top:2px}
+.ash-home .funding-status-note.needs-attention{color:var(--ash-warning)}
+.ash-home .funding-monitor-summary{font-size:13px;line-height:1.8;color:var(--ash-muted);overflow-wrap:anywhere;margin:14px 0}
+.ash-home .funding-baseline{padding:16px 0;margin-top:12px;border-bottom:1px solid var(--ash-border)}
+.ash-home .funding-baseline h3,.ash-home .funding-monitor-alerts h3{font-size:14px;margin:0 0 8px;color:var(--ash-text)}
+.ash-home .funding-baseline>p{font-size:13px;color:var(--ash-muted);line-height:1.8;margin:6px 0}
+.ash-home .funding-monitor-coverage{padding:12px 0}
+.ash-home .funding-monitor-coverage summary{display:flex;gap:12px;align-items:center;cursor:pointer;min-height:40px;font-size:13px;color:var(--ash-accent)}
+.ash-home .funding-monitor-coverage summary>span{font-size:11px;color:var(--ash-muted)}
+.ash-home .funding-monitor-coverage ol{padding-left:20px;margin:8px 0 16px;display:grid;gap:12px}
+.ash-home .funding-monitor-coverage li{font-size:12px;line-height:1.8;color:var(--ash-muted)}
+.ash-home .funding-monitor-coverage li>strong,.ash-home .funding-monitor-coverage li>span{display:block;font-weight:400}
+.ash-home .funding-monitor-alerts{margin-top:20px}
+.ash-home .funding-monitor-alerts ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.ash-home .funding-monitor-alerts li{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.7;color:var(--ash-warning);padding:12px 14px;border:1px solid var(--ash-border);border-radius:10px}
+.ash-home .funding-monitor-alerts li>svg{flex-shrink:0;margin-top:2px}
+.ash-home .funding-monitor-alerts li p{margin:0;overflow-wrap:anywhere}
+.ash-home .funding-monitor-alerts small{display:block;color:var(--ash-muted);font-size:11px;margin-top:4px}
+.ash-home .ash-routine-cards{display:grid;gap:12px}
+.ash-home .ash-routine-card{padding:18px;background:var(--ash-raised);border:1px solid var(--ash-border);border-radius:13px;min-width:0}
+.ash-home .ash-routine-card .funding-monitor-heading{margin-bottom:10px;align-items:center}
+.ash-home .ash-routine-card .funding-monitor-facts{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0;padding:12px 0}
+.ash-home .funding-review-cards{list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+.ash-home .funding-review-cards>li{padding:16px 18px;border:1px solid var(--ash-border);border-radius:12px;background:var(--ash-raised);min-width:0}
+.ash-home .funding-review-cards .funding-mail-heading{margin-bottom:10px}
+.ash-home .funding-review-cards>li>p{font-size:13px;line-height:1.8;margin:10px 0;overflow-wrap:anywhere}
+.ash-home .funding-review-cards .funding-health-row{margin:8px 0}
+@media(max-width:850px){.ash-home .funding-monitor-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ash-home .funding-view-tabs{width:100%;gap:3px}.ash-home .funding-view-tabs>button{padding:7px 9px;font-size:12px;flex:1}.ash-home .funding-monitor-section,.ash-home .ash-routines-panel{padding:18px;border-radius:14px}.ash-home .funding-monitor-heading{flex-wrap:wrap;gap:10px}.ash-home .funding-monitor-heading h1{font-size:28px}.ash-home .funding-monitor-facts{gap:15px}.ash-home .ash-routine-card{padding:14px}.ash-home .ash-routine-card .funding-monitor-facts{grid-template-columns:1fr}.ash-home .funding-review-cards>li{padding:14px}.ash-home .funding-review-cards .funding-mail-heading{flex-wrap:wrap}.ash-home .funding-status-note{padding:11px 12px}}
+
+.ash-home .funding-message-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:10px}
+.ash-home .funding-message-open{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:7px 10px;border:1px solid var(--ash-border);border-radius:8px;color:var(--ash-accent);font-size:12px;background:var(--ash-surface)}
+.ash-home .funding-message-open[aria-expanded=true]>svg{transform:rotate(180deg)}
+.ash-home .funding-message-details{margin-top:16px;padding-top:18px;border-top:1px solid var(--ash-border);min-width:0}
+.ash-home .funding-message-details h3{font-size:15px;line-height:1.7;overflow-wrap:anywhere;margin-bottom:12px}
+.ash-home .funding-message-body{max-height:24rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border:1px solid var(--ash-border);border-radius:10px;background:var(--ash-surface);font-size:13px;line-height:1.8;margin:14px 0;color:var(--ash-text)}
+.ash-home .funding-message-body:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+@media(max-width:640px){.ash-home .funding-message-body{max-height:20rem;padding:12px;font-size:12px}.ash-home .funding-message-actions{gap:8px}}

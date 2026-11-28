@@ -15,7 +15,7 @@ const tabs = [
   { id: 'notes', label: 'Saved notes', icon: BookOpen },
   { id: 'meetings', label: 'Meetings', icon: Mic },
   { id: 'memory', label: 'Memory', icon: Brain },
-  { id: 'organize', label: 'Organize with Ash', icon: ClipboardCheck },
+  { id: 'organize', label: 'Organize with ASHY', icon: ClipboardCheck },
 ] as const;
 
 interface Props {

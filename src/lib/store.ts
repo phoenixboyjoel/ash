@@ -1,5 +1,7 @@
-import { createClient, type Client, type InValue } from '@libsql/client';
+import { createClient, type Client, type InArgs, type InStatement, type InValue, type ResultSet, type Row, type Transaction } from '@libsql/client';
+import { parseUri } from '@libsql/core/uri';
 import { mkdirSync } from 'node:fs';
+import type { SQLInputValue } from 'node:sqlite';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -28,10 +30,15 @@ export function validateDatabaseConfig(env: NodeJS.ProcessEnv = process.env) {
 }
 
 export async function db(): Promise<Client> {
+  if (process.env.ASH_DATA_HOST === 'pc-client') throw new Error('The ASH owner database has moved to the Mac server. Use the central CLI or application; no retired PC database was opened.');
   if (!initialization) initialization = (async () => {
     const url = validateDatabaseConfig();
     if (url.startsWith('file:')) mkdirSync(dirname(resolve(url.slice(5))), { recursive: true });
-    client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
+    // A busy timeout belongs to one SQLite connection. CLI readers must use a
+    // single pooled connection so later statements cannot borrow an unconfigured
+    // connection and fail immediately when another agent prepares memory indexes.
+    client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN,
+      ...(cliBusyWait && isDesktopRuntime() ? { concurrency: 1 } : {}) });
     if (cliBusyWait && isDesktopRuntime()) await client.execute('PRAGMA busy_timeout = 5000');
     await client.execute('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
     // Each migration is an atomic batch. IF NOT EXISTS also tolerates simultaneous cold starts.
@@ -66,6 +73,75 @@ export async function db(): Promise<Client> {
     return client;
   })().catch(error => { client?.close(); client = undefined; initialization = undefined; throw error; });
   return initialization;
+}
+
+/**
+ * Only for the existing, authenticated Daybook snapshot read path. The normal
+ * db() initializes schema using writes, even when its caller only needs data.
+ * A provider may permit reads while blocking writes. Read an already-initialized
+ * schema without attempting migrations, and never create a missing local store.
+ */
+export async function withExistingReadTransaction<T>(requiredTables: readonly string[], read: (tx: Pick<Transaction, 'execute'>) => Promise<T>): Promise<T> {
+  if (process.env.ASH_DATA_HOST === 'pc-client') throw new Error('The ASH owner database has moved to the Mac server. Use the central CLI or application; no retired PC database was opened.');
+  const url = validateDatabaseConfig();
+  const schemaUnavailable = () => new StoreError('Daybook’s existing snapshot schema is unavailable. The prior snapshot can still be used.', 503);
+  const readInitializedSchema = async (tx: Pick<Transaction, 'execute'>) => {
+    const tables = [...new Set(['schema_migrations', ...requiredTables])];
+    const existing = await tx.execute({ sql: `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${tables.map(() => '?').join(',')})`, args: tables });
+    if (existing.rows.length !== tables.length) throw schemaUnavailable();
+    if (!(await tx.execute('SELECT version FROM schema_migrations WHERE version=1')).rows.length) throw schemaUnavailable();
+    return read(tx);
+  };
+  if (url.startsWith('file:')) {
+    // Use the same exported URI parser as libSQL, including its relative file
+    // URI and percent-decoding semantics. Open that exact filename read-only;
+    // a stat-then-open with libSQL could race or create a different decoded file.
+    let filename: string;
+    try {
+      const uri = parseUri(url);
+      if (uri.query || uri.fragment !== undefined || (uri.authority && (uri.authority.userinfo || uri.authority.port !== undefined || !['', 'localhost'].includes(uri.authority.host.toLowerCase()))) ||
+          !uri.path || uri.path === ':memory:' || /^file:/i.test(uri.path) || uri.path.includes('\0')) throw schemaUnavailable();
+      filename = uri.path;
+    } catch { throw schemaUnavailable(); }
+    const { DatabaseSync } = await import('node:sqlite');
+    let connection: InstanceType<typeof DatabaseSync>;
+    try { connection = new DatabaseSync(filename, { readOnly: true }); }
+    catch { throw schemaUnavailable(); }
+    try {
+      connection.exec('BEGIN');
+      try {
+        const bind = (value: InValue): SQLInputValue => value instanceof Date ? value.toISOString() : typeof value === 'boolean' ? +value : value instanceof ArrayBuffer ? new Uint8Array(value) : value;
+        const query = async (input: InStatement, args?: InArgs): Promise<ResultSet> => {
+          const sql = typeof input === 'string' ? input : input.sql;
+          if (!/^SELECT\b/i.test(sql.trim())) throw schemaUnavailable();
+          const parameters = (typeof input === 'string' ? args : input.args) ?? [];
+          const statement = connection.prepare(sql);
+          const selected = Array.isArray(parameters) ? statement.all(...parameters.map(bind)) : statement.all(Object.fromEntries(Object.entries(parameters).map(([key, value]) => [key, bind(value)])));
+          const metadata = statement.columns();
+          const columns = metadata.map(column => column.name);
+          const columnTypes = metadata.map(column => column.type ?? '');
+          const rows = selected.map(value => {
+            const named = Object.fromEntries(Object.entries(value).map(([key, cell]) => [key, cell instanceof Uint8Array ? Uint8Array.from(cell).buffer : cell]));
+            return Object.assign(columns.map(column => named[column]), named) as Row;
+          });
+          return { columns, columnTypes, rows, rowsAffected: 0, lastInsertRowid: undefined, toJSON: () => ({ columns, columnTypes, rows }) };
+        };
+        const value = await readInitializedSchema({ execute: query });
+        connection.exec('ROLLBACK');
+        return value;
+      } catch (error) { try { connection.exec('ROLLBACK'); } catch {} throw error; }
+    } finally { connection.close(); }
+  }
+  const reader = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
+  try {
+    const tx = await reader.transaction('read');
+    try {
+      const value = await readInitializedSchema(tx);
+      await tx.rollback();
+      return value;
+    } catch (error) { await tx.rollback().catch(() => {}); throw error; }
+    finally { tx.close(); }
+  } finally { reader.close(); }
 }
 
 export async function execute(sql: string, args: InValue[] = []) { return (await db()).execute({ sql, args }); }

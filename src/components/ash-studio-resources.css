@@ -1,0 +1,81 @@
+.ash-home .studio-resources{display:grid;gap:20px}
+.ash-home .studio-resources-header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
+.ash-home .studio-resources-header .home-eyebrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.ash-home .studio-resources-header h1{margin-bottom:10px}
+.ash-home .studio-resources-header p:not(.home-eyebrow){color:var(--ash-muted);max-width:780px}
+.ash-home .studio-resource-refresh{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;white-space:nowrap;border:1px solid var(--ash-control-border);background:var(--ash-surface);border-radius:10px;color:var(--ash-accent);font-size:14px}
+.ash-home .studio-resource-refresh:hover:not(:disabled){background:var(--ash-raised)}
+.ash-home .studio-resource-coverage{padding:16px 20px;border:1px solid var(--ash-border);border-radius:15px;color:var(--ash-muted);background:var(--ash-surface);font-size:14px;overflow-wrap:anywhere}
+.ash-home .studio-resource-coverage summary,.ash-home .studio-resource-details summary{cursor:pointer;color:var(--ash-accent);font-weight:600;min-height:36px;line-height:1.6;padding-block:5px}
+.ash-home .studio-resource-coverage h2{font-size:18px;color:var(--ash-text);margin-bottom:8px}
+.ash-home .studio-resource-coverage ul{padding-left:22px;margin:10px 0}
+.ash-home .studio-resource-coverage li{margin-bottom:10px}
+.ash-home .studio-resource-coverage strong{color:var(--ash-text)}
+.ash-home .studio-resource-coverage p+p{margin-top:6px}
+.ash-home .studio-resources-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(2,minmax(150px,1fr));gap:14px}
+.ash-home .studio-resources-filters label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--ash-muted);min-width:0}
+.ash-home .studio-resources-filters select,.ash-home .studio-resources-filters input{width:100%;margin:0;min-height:44px;padding:10px 12px;background:var(--ash-surface);border-radius:10px;border:1px solid var(--ash-control-border);box-shadow:none;font:inherit;font-size:14px;font-weight:400;color:var(--ash-text);min-width:0}
+.ash-home .studio-resources-filters select:focus-visible{outline:3px solid var(--ash-accent);outline-offset:3px}
+.ash-home .studio-resources-search>span:last-child{position:relative}
+.ash-home .studio-resources-search svg{position:absolute;left:12px;top:13px;pointer-events:none}
+.ash-home .studio-resources-search input{padding-left:38px}
+.ash-home .studio-resource-count{color:var(--ash-muted);font-size:14px}
+.ash-home .studio-resources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.ash-home .studio-resource-card{display:grid;gap:11px;min-width:0;padding:20px;border-radius:16px;background:var(--ash-surface);border:1px solid var(--ash-border);overflow-wrap:anywhere}
+.ash-home .studio-resource-title{display:flex;justify-content:space-between;gap:12px;align-items:start;flex-wrap:wrap}
+.ash-home .studio-resource-title h2{font-size:20px;line-height:1.3;flex:1;min-width:min(160px,100%)}
+.ash-home .studio-resource-chip,.ash-home .studio-resource-tags span{background:var(--ash-raised);padding:4px 9px;border-radius:7px;font-size:12px;color:var(--ash-muted);font-weight:600}
+.ash-home .studio-resource-chip[data-availability="verified"]{background:var(--ash-accent-soft);color:var(--ash-accent)}
+.ash-home .studio-resource-chip[data-availability="unavailable"]{color:var(--ash-danger)}
+.ash-home .studio-resource-meta{color:var(--ash-muted);font-size:13px}
+.ash-home .studio-resource-cost{font-size:14px}
+.ash-home .studio-resource-tags{display:flex;gap:6px;flex-wrap:wrap}
+.ash-home .studio-resource-details{border-top:1px solid var(--ash-border);padding-top:7px;font-size:14px}
+.ash-home .studio-resource-details h3,.ash-home .studio-resources-list h3{font-size:14px;margin:12px 0 5px;font-weight:650;color:var(--ash-text)}
+.ash-home .studio-resource-details>p{margin-top:8px}
+.ash-home .studio-resources-list ul,.ash-home .studio-resource-evidence{margin:6px 0 8px;padding-left:21px}
+.ash-home .studio-resources-list li,.ash-home .studio-resource-evidence li{margin:5px 0}
+.ash-home .studio-resource-evidence code{display:block;color:var(--ash-muted);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ash-home .studio-resources-list a{color:var(--ash-accent);text-decoration:underline}
+.ash-home .studio-resource-error{padding:14px;border:1px solid var(--ash-border);border-radius:10px;color:var(--ash-danger)}
+@media(max-width:900px){.ash-home .studio-resources-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  .ash-home .studio-resources{gap:15px}
+  .ash-home .studio-resources-header{flex-direction:column;gap:12px}
+  .ash-home .studio-resource-refresh{min-height:44px}
+  .ash-home .studio-resources-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ash-home .studio-resources-search{grid-column:1/-1}
+  .ash-home .studio-resource-card,.ash-home .studio-resource-coverage{padding:15px}
+}
+
+.ash-home .game-shelf-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.ash-home .game-shelf-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 92px;
+  padding: 16px;
+  text-align: left;
+  color: var(--ash-text);
+  background: var(--ash-surface);
+  border: 1px solid var(--ash-control-border);
+  border-radius: 12px;
+}
+.ash-home .game-shelf-link:hover, .ash-home .game-shelf-link:focus-visible {
+  border-color: var(--ash-accent);
+  background: var(--ash-raised);
+}
+.ash-home .game-shelf-link svg, .ash-home .game-shelf-crumb button { flex-shrink: 0; color: var(--ash-accent); }
+.ash-home .game-shelf-link strong, .ash-home .game-shelf-link small { display: block; }
+.ash-home .game-shelf-link small { color: var(--ash-muted); margin-top: 4px; font-size: 13px; line-height: 1.45; }
+.ash-home .game-shelf-total { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ash-home .game-shelf-crumb, .ash-home .game-shelf-crumb button { display: flex; align-items: center; gap: 8px; }
+.ash-home .game-shelf-crumb button { min-height: 40px; padding: 4px 10px; }
+.ash-home .game-reference-sections { display: grid; gap: 12px; }
+.ash-home .game-reference-section { padding: 10px 16px; border: 1px solid var(--ash-border); border-radius: 12px; }
+.ash-home .game-reference-section > summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.ash-home .game-reference-section > summary span { margin-left: 8px; color: var(--ash-muted); }

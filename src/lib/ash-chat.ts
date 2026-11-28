@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { apiError, assertSameOrigin, json, readJson, requireOwner } from './auth';
 import { buildProjectContext, formatProjectBriefing } from './project-context';
 import { getSettings, listItems, StoreError } from './store';
-import { AshRuntimeError, getAshConnectionStatus, runAshTurn } from './ash-codex';
+import { AshRuntimeError } from './ash-codex';
+import { getMainAshConnectionStatus as getAshConnectionStatus, runMainAshTurn as runAshTurn } from './ash-main-runtime';
 import { ASH_HOME_CHAT_KEY, claimAshTurn, daybookConversationId, homeConversationId, finishAshTurn, getAshTurn, readAshConversation, renewAshTurnLease, saveAshActivity, saveAshProgress, turnMessages, type AshMessage, type AshTurn } from './ash-chat-store';
 import { getDaybookProjectContext, getDaybookSource } from './daybook-source';
 import { buildAshMemoryContext } from './ash-memory';
@@ -233,7 +234,14 @@ export function createAshChatService(runtime: Runtime, active = new Map<string, 
           if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
           const workspaceTools = createAshWorkspaceTools({ ownerId: owner, sourceOrigin: memoryOrigin,
             conversationId, requestId, userMessage: message, signal: controller.signal });
+          const beforeAction = async () => {
+            if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
+            try { await renewAshTurnLease(turn, owner); }
+            catch (error) { controller.abort(); throw error; }
+            if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
+          };
           const result = await runtime.run({
+            ownerRequest: message,
             prompt: [
               source === 'home' ? 'You are ASH, Automated Studio Helper, in the private Home conversation across the owner’s projects. Speak plainly and help the user organize and resume work.' : 'You are ASH, Automated Studio Helper, in a private project conversation. Speak plainly and help the user resume work.',
               'Use the newest saved snapshot below as the reference for project facts. Earlier snapshots may be stale.',
@@ -243,14 +251,11 @@ export function createAshChatService(runtime: Runtime, active = new Map<string, 
               'Use the user’s existing authorization; do not ask again for routine work already requested. Ask a concise question only when a necessary choice, missing information, external authentication or a consequential action genuinely needs the user. Report what a tool actually confirmed, including partial completion, uncertain outcomes and limitations. Stopping a turn does not undo work already completed. Do not retry an uncertain mutation as a new operation.',
               'Do not claim to be the existing ChatGPT dot conversation or to have its private memory. Do not invent facts absent from the supplied conversation, memories and snapshots.',
               '', dialogue.text, '', memory.text, '', turn.contextSnapshot, '', 'The current user message:', message,
-            ].join('\n'), signal: controller.signal, tools: workspaceTools.tools,
+            ].join('\n'), signal: controller.signal, tools: workspaceTools.tools, onBeforeAction: beforeAction,
             onToolCall: async (name, args, callId) => {
               // A periodic heartbeat is not dispatch authority. Recheck immediately before
               // accepting each new host action; an already accepted write keeps its receipt.
-              if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
-              try { await renewAshTurnLease(turn, owner); }
-              catch (error) { controller.abort(); throw error; }
-              if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
+              await beforeAction();
               return workspaceTools.execute(name, args, callId);
             },
             onActivity: event => {
@@ -301,6 +306,12 @@ export function createAshChatService(runtime: Runtime, active = new Map<string, 
           if (!saved) throw new StoreError('The reply could not be saved.', 500);
           push!({ type: 'done', message: turnMessages(saved)[1] });
         } catch (error) {
+          // Controlled diagnostics only: never log prompts, bodies, record IDs or credentials.
+          const diagnostic = error as { name?: unknown; code?: unknown; stack?: unknown };
+          console.error(JSON.stringify({ event: 'ash-turn-unconfirmed',
+            kind: typeof diagnostic?.name === 'string' && /^[A-Za-z]{1,50}$/.test(diagnostic.name) ? diagnostic.name : 'unknown',
+            code: typeof diagnostic?.code === 'string' && /^[A-Z_]{1,50}$/.test(diagnostic.code) ? diagnostic.code : undefined,
+            frames: typeof diagnostic?.stack === 'string' ? diagnostic.stack.split('\n').slice(1, 5).map(line => line.replace(/\?.*?(?=:\d+:\d+\)?$)/, '')) : undefined }));
           if (heartbeat) { clearInterval(heartbeat); heartbeat = undefined; }
           await writes;
           const cleanupUncertain = error instanceof AshRuntimeError && String(error.code) === 'cleanup_uncertain';

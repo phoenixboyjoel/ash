@@ -8,6 +8,7 @@ import { request, RequestError } from '@/lib/daybook-request';
 import type { DaybookSnapshot } from '@/lib/daybook-source';
 import { fundingMailInbox } from '@/lib/ash-funding-inbox';
 import { watchAshWorkspaceRefresh } from '@/lib/ash-workspace-refresh';
+import { FundingFollowups, FundingIncomingReview, FundingMonitoringView, useFundingMonitoring } from './ash-routines-panel';
 import './ash-funding.css';
 
 function Evidence({ entries }: { entries: AshFundingEvidence[] }) {
@@ -88,6 +89,8 @@ function FundingMailReview({ snapshot, view, timezone, onOpenRelationship }: { s
 }
 
 export default function AshFundingBoard({ query, onClearQuery, snapshot = null }: { query: string; onClearQuery: () => void; snapshot?: DaybookSnapshot | null }) {
+  const [tab, setTab] = useState<'overview' | 'inbox' | 'followups' | 'monitoring'>('overview');
+  const monitoring = useFundingMonitoring();
   const [view, setView] = useState<AshFundingView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -138,7 +141,7 @@ export default function AshFundingBoard({ query, onClearQuery, snapshot = null }
   const change = <K extends keyof FundingFilters>(key: K, value: FundingFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
   function reset() { setFilters({ ...emptyFundingFilters }); onClearQuery(); }
   function selectStage(stage: AshFundingStage) { change('stage', filters.stage === stage ? 'all' : stage); requestAnimationFrame(() => { listHeading.current?.focus({ preventScroll: true }); listHeading.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }); }
-  function openRelationship(id: string) { reset(); setExpanded(id); setLimit(Math.max(30, rows.length)); requestAnimationFrame(() => document.getElementById(`funding-row-${id}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' })); }
+  function openRelationship(id: string) { setTab('overview'); reset(); setExpanded(id); setLimit(Math.max(30, rows.length)); requestAnimationFrame(() => { const row = document.getElementById(`funding-row-${id}`); row?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' }); row?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }); }); }
   const snapshotLabel = view?.snapshotAt ? fundingDateLabel({ value: view.snapshotAt, precision: 'instant', timezone: 'America/Los_Angeles' }, timezone) : 'Date not recorded';
   const importedLabel = view?.importedAt ? fundingDateLabel({ value: view.importedAt, precision: 'instant', timezone: 'America/Los_Angeles' }, timezone) : 'Not recorded';
   const cloudHref = view?.cloudUrl ? fundingEvidenceHref(view.cloudUrl) : undefined;
@@ -146,13 +149,20 @@ export default function AshFundingBoard({ query, onClearQuery, snapshot = null }
 
   return <div className="ash-funding">
     <section className="home-intro funding-intro"><div><p className="home-eyebrow">Studio funding & outreach</p><h1>Funding</h1><p>The last conversation. The next step. The evidence behind both.</p></div><button className="funding-refresh" onClick={() => void load()} disabled={loading}>{loading ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={17} />}Reload saved tracker</button></section>
+    <div className="funding-view-tabs" role="tablist" aria-label="Funding views">{([
+      ['overview', 'Overview'], ['inbox', 'Inbox'], ['followups', 'Follow-ups'], ['monitoring', 'Monitoring'],
+    ] as const).map(([id, label], index, tabs) => <button key={id} role="tab" id={`funding-tab-${id}`} aria-controls={`funding-panel-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={event => {
+      const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+      if (next === null) return; event.preventDefault(); setTab(tabs[next][0]); document.getElementById(`funding-tab-${tabs[next][0]}`)?.focus();
+    }}>{label}</button>)}</div>
+    <div id="funding-panel-overview" className="funding-tab-panel" role="tabpanel" aria-labelledby="funding-tab-overview" hidden={tab !== 'overview'}>
     {error && <div className="funding-error" role="alert"><strong>{view?.available ? 'The saved tracker could not be reloaded.' : 'Funding is unavailable right now.'}</strong><p>{error}</p>{view?.available && <p>The last loaded snapshot is shown below.</p>}<button onClick={() => void load()} disabled={loading}>Try again<ArrowRight size={16} /></button></div>}
     {loading && !view && <div className="funding-loading" role="status"><LoaderCircle size={28} className="spin" /><h2>Opening your funding picture…</h2><p>Reading the private saved tracker.</p></div>}
     {!loading && view && !view.available && <div className="home-empty"><Inbox size={28} /><h3>No funding snapshot is connected yet</h3><p>Your existing projects are unchanged. The private tracker needs to be imported before this view can show contact history.</p></div>}
     {view?.available && <>
       <section className="funding-snapshot" aria-label="Funding source freshness">
         <div className="funding-snapshot-heading"><span><LockKeyhole size={16} />Saved tracker</span><span>Source snapshot · {snapshotLabel}</span></div>
-        <p>Funding status is saved separately. Mail to review checks matching synced Daybook excerpts below; Google Sheet and LinkedIn reconciliation are not automatic.</p>
+        <p>Browse matching synced Daybook excerpts in Inbox. Monitoring reports separate provider evidence coverage; Google Sheet and LinkedIn reconciliation are not automatic.</p>
         <details><summary>Source dates & coverage<ChevronDown size={15} /></summary>
           <p>ASH reloads the saved tracker every minute while this tab is visible. Last loaded at {loadedLabel}. Reloading does not fetch new contact activity.</p>
           <dl className="funding-source-facts">
@@ -172,7 +182,6 @@ export default function AshFundingBoard({ query, onClearQuery, snapshot = null }
           {view.sourceCounts.unmatchedRecords > 0 && <p className="funding-muted">{view.sourceCounts.unmatchedRecords} source records still need an identity match.</p>}
         </details>
       </section>
-      <FundingMailReview snapshot={snapshot} view={view} timezone={timezone} onOpenRelationship={openRelationship} />
       <div className="funding-stage-filters" role="group" aria-label="Filter funding by status">
         <button className={filters.stage === 'all' ? 'is-selected' : ''} aria-pressed={filters.stage === 'all'} onClick={() => change('stage', 'all')}>All<span>{rows.length}</span></button>
         {ASH_FUNDING_STAGES.map(stage => <button key={stage} className={filters.stage === stage ? 'is-selected' : ''} aria-pressed={filters.stage === stage} onClick={() => selectStage(stage)}>{fundingStageLabels[stage]}<span>{counts[stage]}</span>{filters.stage === stage && <Check size={14} aria-hidden="true" />}</button>)}
@@ -214,5 +223,18 @@ export default function AshFundingBoard({ query, onClearQuery, snapshot = null }
         <p className="funding-footnote">Last contact can be a sent message, a reply, an acknowledgement or a completed meeting; its label tells you which. Method filters include recorded attempts. Failed attempts and planned meetings do not become successful contact. Dates use Pacific time and retain their precision. Status describes outreach, not investment commitments.</p>
       </section>
     </>}
+    </div>
+    {tab !== 'overview' && monitoring.error && <p className="funding-status-note needs-attention" role="alert">{monitoring.error}</p>}
+    {tab !== 'overview' && monitoring.loading && !monitoring.data && <p className="funding-status-note" role="status"><LoaderCircle size={17} className="spin" />Reading saved monitoring status…</p>}
+    <div id="funding-panel-inbox" className="funding-tab-panel" role="tabpanel" aria-labelledby="funding-tab-inbox" hidden={tab !== 'inbox'}>
+      <FundingIncomingReview data={monitoring.data} timezone={timezone} onOpenRelationship={openRelationship} />
+      {view?.available ? <FundingMailReview snapshot={snapshot} view={view} timezone={timezone} onOpenRelationship={openRelationship} /> : <p className="funding-muted">The saved tracker needs to be available before synced Daybook excerpts can be matched to relationships.</p>}
+    </div>
+    <div id="funding-panel-followups" className="funding-tab-panel" role="tabpanel" aria-labelledby="funding-tab-followups" hidden={tab !== 'followups'}>
+      <FundingFollowups followups={monitoring.data?.followups ?? []} available={monitoring.data?.available === true && Array.isArray(monitoring.data.followups)} timezone={timezone} onOpenRelationship={openRelationship} />
+    </div>
+    <div id="funding-panel-monitoring" className="funding-tab-panel" role="tabpanel" aria-labelledby="funding-tab-monitoring" hidden={tab !== 'monitoring'}>
+      <FundingMonitoringView data={monitoring.data} timezone={timezone} />
+    </div>
   </div>;
 }

@@ -1,8 +1,9 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createClient, type Client, type Transaction, type TransactionMode, type InStatement } from '@libsql/client';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { sessionCookie, setupOwner } from '../src/lib/auth';
@@ -85,6 +86,101 @@ test('read credentials are scoped to snapshots and cannot authenticate normal re
   await assert.rejects(requireDesktopReader(request('/api/items', { token })), /only read/);
   await assert.rejects(requireDesktopReader(request('/api/desktop/snapshot', { token, method: 'POST' })), /only read/);
   assert.equal((await execute('SELECT COUNT(*) AS count FROM items')).rows[0].count, 0);
+});
+
+test('a cold authenticated snapshot succeeds with provider writes blocked, while normal writes still fail', async t => {
+  const item = await createItem({ kind: 'project', title: 'Saved source record' });
+  const { token } = await issueDesktopDevice('owner', 'ASH PC');
+  const prototype = Object.getPrototypeOf(await db()) as Client;
+  const readTransaction = await (await db()).transaction('read');
+  const txPrototype = Object.getPrototypeOf(readTransaction) as Transaction;
+  await readTransaction.rollback(); readTransaction.close();
+  closeDatabase();
+  const execute = prototype.execute;
+  const batch = prototype.batch;
+  const transaction = prototype.transaction;
+  const txExecute = txPrototype.execute;
+  let blocked = 0;
+  const block = () => { blocked++; throw new Error('Synthetic provider write BLOCKED'); };
+  t.mock.method(prototype, 'execute', function (this: Client, statement: InStatement, ...args: unknown[]) {
+    const sql = typeof statement === 'string' ? statement : statement.sql;
+    if (!/^SELECT\b/i.test(sql.trim())) return block();
+    return Reflect.apply(execute, this, [statement, ...args]);
+  });
+  t.mock.method(prototype, 'batch', function (this: Client, statements: Parameters<Client['batch']>[0], mode?: Parameters<Client['batch']>[1]) {
+    if (mode !== 'read') return block();
+    return Reflect.apply(batch, this, [statements, mode]);
+  });
+  t.mock.method(prototype, 'transaction', function (this: Client, mode?: TransactionMode) {
+    if (mode !== 'read') return block();
+    return Reflect.apply(transaction, this, [mode]);
+  });
+  t.mock.method(txPrototype, 'execute', function (this: Transaction, statement: InStatement, ...args: unknown[]) {
+    const sql = typeof statement === 'string' ? statement : statement.sql;
+    if (!/^SELECT\b/i.test(sql.trim())) return block();
+    return Reflect.apply(txExecute, this, [statement, ...args]);
+  });
+  const response = await snapshotGET(snapshotRequest(token));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).items, [item]);
+  assert.equal(blocked, 0, 'The snapshot must not attempt even idempotent DDL or a write transaction.');
+  await assert.rejects(createItem({ kind: 'task', title: 'Must not be written' }), /Synthetic provider write BLOCKED/);
+  assert.ok(blocked > 0, 'The existing mutation path must still respect the provider write block.');
+  closeDatabase();
+  t.mock.restoreAll();
+});
+
+test('snapshot reader fails closed on an existing database without the required grant schema', async () => {
+  const original = process.env.DATABASE_URL!;
+  const incomplete = `file:${join(directory, 'incomplete.db').replaceAll('\\', '/')}`;
+  closeDatabase();
+  process.env.DATABASE_URL = incomplete;
+  try {
+    await db(); // Initialize ordinary organizer tables, not the desktop grant table.
+    closeDatabase();
+    const response = await snapshotGET(snapshotRequest(`ashd_${'a'.repeat(43)}`));
+    assert.equal(response.status, 503);
+    const client = createClient({ url: incomplete });
+    try {
+      assert.equal((await client.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='desktop_devices'")).rows.length, 0);
+    } finally { client.close(); }
+    const missing = join(directory, 'must-not-create.db').replaceAll('\\', '/');
+    process.env.DATABASE_URL = `file:${missing}`;
+    assert.equal((await snapshotGET(snapshotRequest(`ashd_${'a'.repeat(43)}`))).status, 503);
+    assert.equal(existsSync(missing), false);
+  } finally { closeDatabase(); process.env.DATABASE_URL = original; }
+});
+
+test('percent-encoded local snapshot URLs open the existing decoded file', async () => {
+  const original = process.env.DATABASE_URL!;
+  const item = await createItem({ kind: 'project', title: 'Encoded URL fixture' });
+  const { token } = await issueDesktopDevice('owner', 'ASH PC');
+  closeDatabase();
+  try {
+    // libSQL decodes file URLs, so the raw encoded spelling does not exist.
+    process.env.DATABASE_URL = original.replace(/test\.db$/, '%74est.db');
+    assert.notEqual(process.env.DATABASE_URL, original);
+    assert.equal(existsSync(process.env.DATABASE_URL.slice(5)), false);
+    const response = await snapshotGET(snapshotRequest(token));
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).items, [item]);
+  } finally { closeDatabase(); process.env.DATABASE_URL = original; }
+});
+
+test('an encoded local snapshot URL cannot create a missing decoded target', async () => {
+  const original = process.env.DATABASE_URL!;
+  const { token } = await issueDesktopDevice('owner', 'ASH PC');
+  closeDatabase();
+  try {
+    // A raw encoded lookalike cannot pass an existence check for a different,
+    // absent decoded file and cause the SQLite driver to create the latter.
+    const literal = join(directory, 'missing%20target.db').replaceAll('\\', '/');
+    const decoded = join(directory, 'missing target.db').replaceAll('\\', '/');
+    await writeFile(literal, 'not the configured decoded SQLite database');
+    process.env.DATABASE_URL = `file:${literal}`;
+    assert.equal((await snapshotGET(snapshotRequest(token))).status, 503);
+    assert.equal(existsSync(decoded), false);
+  } finally { closeDatabase(); process.env.DATABASE_URL = original; }
 });
 
 test('device expiration, revocation and owner removal all revoke future reads without exposing credentials', async () => {

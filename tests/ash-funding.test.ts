@@ -1,11 +1,11 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { normalizeAshFundingBundle, parseAshFundingDate, safeAshFundingEvidenceUrl } from '../src/lib/ash-funding';
-import { ashFundingSnapshotPath, createAshFundingHandlers, getAshFundingView, saveAshFundingBundle } from '../src/lib/ash-funding-store';
+import { ashFundingSnapshotPath, createAshFundingHandlers, getAshFundingView, readAshFundingSnapshotBytes, saveAshFundingBundle } from '../src/lib/ash-funding-store';
 import { closeDatabase, StoreError } from '../src/lib/store';
 import { setupOwner, sessionCookie } from '../src/lib/auth';
 
@@ -188,6 +188,29 @@ test('guarded import respects an occupied writer lock before comparing a stale h
     await assert.rejects(() => saveAshFundingBundle(bundle([local('Locked Lead', 'Sent')]), 'owner', { env, expectedSnapshotHash: '0'.repeat(64) }), /Another funding import/);
     assert.deepEqual(await readFile(path), before); assert.equal(await readFile(`${path}.lock`, 'utf8'), lock);
   } finally { await rm(`${path}.lock`); }
+});
+test('central operator backup is created only for a validated save under the versioned writer lock', async () => {
+  const root = join(directory, 'backed-up-save'); await mkdir(root);
+  const filename = join(root, 'snapshot.json'), env = { ...process.env, ASH_FUNDING_SNAPSHOT_PATH: filename };
+  const input = bundle([local('Backed up lead')]); await saveAshFundingBundle(input, 'owner', { env });
+  const before = await readFile(filename), expectedSnapshotHash = createHash('sha256').update(before).digest('hex');
+  await assert.rejects(saveAshFundingBundle({ invalid: true }, 'owner', { env, backupPrior: true, expectedSnapshotHash }));
+  await assert.rejects(saveAshFundingBundle(input, 'owner', { env, backupPrior: true, expectedSnapshotHash: '0'.repeat(64) }));
+  await writeFile(filename + '.lock', '{}');
+  try { await assert.rejects(saveAshFundingBundle(input, 'owner', { env, backupPrior: true, expectedSnapshotHash })); }
+  finally { await rm(filename + '.lock'); }
+  assert.deepEqual(await readdir(root), ['snapshot.json']);
+  await saveAshFundingBundle(bundle([local('Backed up lead', 'Sent')]), 'owner', { env, backupPrior: true, expectedSnapshotHash });
+  const backups = await readdir(join(root, 'backups')); assert.equal(backups.length, 1);
+  assert.deepEqual(await readFile(join(root, 'backups', backups[0])), before);
+});
+test('central raw snapshot reader rejects oversized files and symbolic targets', async () => {
+  const filename = join(directory, 'oversized.json'), env = { ...process.env, ASH_FUNDING_SNAPSHOT_PATH: filename };
+  await writeFile(filename, Buffer.alloc(4_000_001)); await assert.rejects(readAshFundingSnapshotBytes(env), /invalid/);
+  if (process.platform !== 'win32') {
+    const linked = join(directory, 'linked.json'); await symlink(filename, linked);
+    await assert.rejects(readAshFundingSnapshotBytes({ ...env, ASH_FUNDING_SNAPSHOT_PATH: linked }), /invalid/);
+  }
 });
 
 test('read endpoint requires real owner authentication and has private no-store headers', async () => {

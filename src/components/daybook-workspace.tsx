@@ -253,7 +253,7 @@ export default function DaybookWorkspace() {
         </div>
         <AutomaticRefresh state={state} timezone={timezone} now={clock.valueOf()} statusError={statusError} />
         <AshConnectionStatus key={state.sourceOrigin ?? 'unconfigured'} timezone={timezone} />
-        <p className="daybook-readonly">{state.automatic?.enabled ? 'Updates arrive while the local ASH app is running, even with this page closed. ASH catches up when it starts again.' : 'This view reads your saved Daybook records. Changes made in Daybook arrive here after Refresh.'} Use Organize with Ash to review and save project or task changes. Ash’s conversations stay on this device.</p>
+        <p className="daybook-readonly">{state.automatic?.enabled ? 'Updates arrive while the local ASH app is running, even with this page closed. ASH catches up when it starts again.' : 'This view reads your saved Daybook records. Changes made in Daybook arrive here after Refresh.'} Use Organize with ASHY to review and save project or task changes. ASHY’s conversations stay in your saved ASH workspace.</p>
         {state.lastError && <p className="daybook-source-error" role="status">{state.lastError}{snapshot ? ' Showing the last successful fetch.' : ''}</p>}
         {state.lastAttemptAt && state.lastError && <p className="daybook-source-attempt">Last check: {instant(state.lastAttemptAt, timezone)}</p>}
         {snapshot && <SourceHealth state={state} timezone={timezone} />}

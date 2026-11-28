@@ -1,12 +1,12 @@
 import { apiError } from '@/lib/auth';
-import { readDesktopSnapshot, requireDesktopReader } from '@/lib/daybook-desktop';
+import { readAuthorizedDesktopSnapshot } from '@/lib/daybook-desktop';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 export async function GET(request: Request) {
   try {
-    const snapshot = await readDesktopSnapshot(await requireDesktopReader(request));
+    const snapshot = await readAuthorizedDesktopSnapshot(request);
     // Validate the whole bounded snapshot before returning any bytes. Streaming avoids the
     // hosting platform's smaller buffered-response limit without exposing a partial success.
     let bytes = new TextEncoder().encode(JSON.stringify(snapshot));

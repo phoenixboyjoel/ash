@@ -43,7 +43,7 @@ function fieldValue(name: string, value: string | null) {
   return value;
 }
 function readView(value: AshActionView) {
-  if (!value || typeof value.available !== 'boolean' || !Array.isArray(value.proposals)) throw new Error('Ash’s saved requests could not be read. Please check again.');
+  if (!value || typeof value.available !== 'boolean' || !Array.isArray(value.proposals)) throw new Error('ASHY’s saved requests could not be read. Please check again.');
   return value;
 }
 
@@ -95,8 +95,8 @@ function OrganizerDraft({ projectId = null, sourceOrigin, onSaved, draftRequest,
     if (waiting && next.proposals.some(proposal => proposal.requestId === waiting.requestId)) {
       const received = next.proposals.find(proposal => proposal.requestId === waiting.requestId)!;
       if (received.status === 'ready') setAnnouncement('Your changes are ready to review. Nothing has been saved.');
-      else if (received.status === 'clarification') setAnnouncement('Ash needs one more detail. Nothing has been saved.');
-      else if (received.status === 'failed') setAnnouncement('Ash could not prepare this request. Nothing has been saved.');
+      else if (received.status === 'clarification') setAnnouncement('ASHY needs one more detail. Nothing has been saved.');
+      else if (received.status === 'failed') setAnnouncement('ASHY could not prepare this request. Nothing has been saved.');
       const current = editingRef.current;
       const clear = current.draft.trim() === waiting.message && sameReference(current.reference?.pointer, waiting.macReference);
       changeEditing({ pending: null, ...(clear ? { draft: '', reference: null } : {}) });
@@ -132,7 +132,7 @@ function OrganizerDraft({ projectId = null, sourceOrigin, onSaved, draftRequest,
       accept(next); setError('');
     } catch (failure) {
       if (!alive.current || controller.signal.aborted || currentGeneration !== generation.current || currentSequence !== sequence.current) return;
-      setError(failure instanceof Error ? failure.message : 'Ash’s saved requests could not be read.');
+      setError(failure instanceof Error ? failure.message : 'ASHY’s saved requests could not be read.');
     } finally {
       if (alive.current && currentGeneration === generation.current && currentSequence === sequence.current) {
         readController.current = null; setLoading(false);
@@ -196,7 +196,7 @@ function OrganizerDraft({ projectId = null, sourceOrigin, onSaved, draftRequest,
     mutating.current = true; ++sequence.current; readController.current?.abort(); readController.current = null;
     const controller = new AbortController(); mutationController.current = controller;
     changeEditing({ pending: submission }); setSubmitting(true); setError('');
-    setAnnouncement('Ash is preparing changes for you to review.');
+    setAnnouncement('ASHY is preparing changes for you to review.');
     try {
       const result = await request<{ proposal: AshActionProposalView }>('/api/daybook/actions', { method: 'POST', body: JSON.stringify(submission), signal: controller.signal });
       if (!alive.current || controller.signal.aborted || currentGeneration !== generation.current) return;
@@ -250,9 +250,9 @@ function OrganizerDraft({ projectId = null, sourceOrigin, onSaved, draftRequest,
     { label: 'Complete a task', message: 'Mark this task as complete: ' },
   ];
   return <section className="panel ash-organizer" aria-labelledby="ash-organizer-heading">
-    <div className="ash-organizer-heading"><span className="ash-organizer-avatar"><ClipboardCheck size={22} /></span><div><h2 id="ash-organizer-heading">Organize with Ash</h2><p>{projectId ? 'Create or update projects and tasks, with this project as context.' : 'Give an idea a project, add tasks, or update your next steps.'}</p></div><span className="ash-organizer-review-label">Review before saving</span></div>
-    <p className="ash-organizer-intro">Tell Ash what you want changed. It will show the exact project and task changes below. Nothing is saved until you choose <strong>Save changes</strong>.</p>
-    {!loading && view && !view.available && <p className="ash-organizer-notice" role="status">{view.reason || 'The project and task connection needs attention before Ash can prepare changes.'}</p>}
+    <div className="ash-organizer-heading"><span className="ash-organizer-avatar"><ClipboardCheck size={22} /></span><div><h2 id="ash-organizer-heading">Organize with ASHY</h2><p>{projectId ? 'Create or update projects and tasks, with this project as context.' : 'Give an idea a project, add tasks, or update your next steps.'}</p></div><span className="ash-organizer-review-label">Review before saving</span></div>
+    <p className="ash-organizer-intro">Tell ASHY what you want changed. It will show the exact project and task changes below. Nothing is saved until you choose <strong>Save changes</strong>.</p>
+    {!loading && view && !view.available && <p className="ash-organizer-notice" role="status">{view.reason || 'The project and task connection needs attention before ASHY can prepare changes.'}</p>}
     {error && <div className="ash-organizer-error" role="alert"><p>{error}</p><button className="inline-link" disabled={busy || loading} onClick={() => void load()}><RefreshCw size={14} />Check saved requests</button></div>}
     {offered && <div className="ash-organizer-reference-offer" role="status">
       <p><strong>{offered.title}</strong>{pending ? 'Your current request is still waiting for confirmation. This reference is ready when that is settled.'
@@ -279,14 +279,14 @@ function OrganizerDraft({ projectId = null, sourceOrigin, onSaved, draftRequest,
           <p className="ash-organizer-owner-request"><strong>You asked</strong>{proposal.message}</p>
           {proposal.macReference && <p className="ash-organizer-reference-history">A saved Mac reference was attached as context.</p>}
           {proposal.reply && status !== 'saved' && <p className="ash-organizer-reply">{proposal.reply}</p>}
-          {status === 'planning' && <p className="ash-organizer-detail" role="status">Ash is preparing a review. You can leave this page and check the saved request later.</p>}
+          {status === 'planning' && <p className="ash-organizer-detail" role="status">ASHY is preparing a review. You can leave this page and check the saved request later.</p>}
           {proposal.previews.length > 0 && status !== 'dismissed' && <div className="ash-organizer-previews">{proposal.previews.map(preview => <section className="ash-organizer-change" key={preview.id}>
             <h3><span>{preview.operation === 'create' ? 'Create' : 'Update'} {preview.kind}</span>{preview.title}</h3>
             <dl>{preview.fields.map(field => <div className="ash-organizer-field" key={field.name}><dt>{fields[field.name] || field.name}</dt><dd>{preview.operation === 'update' && <><span className="ash-organizer-before"><span className="daybook-sr-only">Before: </span>{fieldValue(field.name, field.before)}</span><ArrowRight size={13} aria-hidden="true" /></>}<span className="ash-organizer-after"><span className="daybook-sr-only">{preview.operation === 'create' ? 'Value: ' : 'After: '}</span>{fieldValue(field.name, field.after)}</span></dd></div>)}</dl>
           </section>)}</div>}
           {proposal.error && <p className="ash-organizer-detail ash-organizer-problem" role="status">{proposal.error}</p>}
           {status === 'clarification' && <p className="ash-organizer-detail">Send a new request with the missing detail. No changes have been saved.</p>}
-          {status === 'conflict' && <p className="ash-organizer-detail">Ask Ash to prepare the changes again using the latest records.</p>}
+          {status === 'conflict' && <p className="ash-organizer-detail">Ask ASHY to prepare the changes again using the latest records.</p>}
           {status === 'saving' && <p className="ash-organizer-detail" role="status">Waiting for Daybook to confirm these changes…</p>}
           {status === 'uncertain' && <p className="ash-organizer-detail">Check the saved result before asking for these changes again.</p>}
           {status === 'saved' && proposal.receipt && <div className="ash-organizer-receipt"><strong><CheckCheck size={16} />Saved in Daybook · {time(proposal.receipt.savedAt)}</strong><ul>{proposal.receipt.items.map(item => <li key={item.id}>{item.title}</li>)}</ul>{proposal.syncWarning && <p>{proposal.syncWarning}</p>}</div>}

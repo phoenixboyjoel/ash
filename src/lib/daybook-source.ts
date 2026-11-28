@@ -47,6 +47,7 @@ const messages = {
   token: 'The saved Daybook connection could not be opened. Reconnect this device.',
   denied: 'Daybook no longer accepts this device connection. Reconnect it; your last saved copy is still available.',
   unavailable: 'Daybook could not be reached. Your last saved copy is still available.',
+  upstream: 'Daybook’s hosted service returned an error. Your last saved copy is still available.',
   invalid: 'Daybook returned an incomplete or unsupported snapshot. Your last saved copy is still available.',
   older: 'Daybook returned an older snapshot. Your newer saved copy was kept.',
   storage: 'The refreshed Daybook snapshot could not be saved. Your last saved copy was kept.',
@@ -132,6 +133,11 @@ async function readToken(filename: string) {
 }
 async function responseSnapshot(response: Response) {
   if (response.status === 401 || response.status === 403) throw new SourceFailure('denied');
+  if (response.status >= 500 && response.status < 600) {
+    // A response proves the host is reachable; never expose its private error body.
+    await response.body?.cancel().catch(() => {});
+    throw new SourceFailure('upstream');
+  }
   if (!response.ok) throw new SourceFailure('unavailable');
   if (!response.headers.get('content-type')?.toLowerCase().includes('application/json') || Number(response.headers.get('content-length')) > DAYBOOK_SNAPSHOT_BYTES || !response.body) throw new SourceFailure('invalid');
   const chunks: Uint8Array[] = [];

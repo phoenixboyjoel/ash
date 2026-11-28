@@ -15,6 +15,10 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function catalogLocalEnvironment(env:NodeJS.ProcessEnv) {
   if(env.ASH_CATALOG_ENABLED!=='1'||!isLocalAshRuntime(env))return false;
+  // Saved catalog authority can live on the Mac, but its Windows filesystem
+  // and native metadata discovery cannot. A future collector must be explicitly
+  // routed to the PC instead of scanning the central server's local directories.
+  if(env.ASH_DATA_HOST==='mac'||(env.ASH_CATALOG_DISCOVERY_ENABLED!==undefined&&env.ASH_CATALOG_DISCOVERY_ENABLED!=='1'))return false;
   try{const u=new URL(env.APP_URL??'');return ['http:','https:'].includes(u.protocol)&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)
     && !u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash;}catch{return false;}
 }

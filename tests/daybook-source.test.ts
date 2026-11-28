@@ -148,6 +148,31 @@ test('authentication failure and network errors retain old context and disclose 
   assert.doesNotMatch(JSON.stringify(after), /Sensitive|ashd_/);
 });
 
+test('a reachable Daybook returning HTTP 500 is reported as a hosted service failure without losing the saved copy', async () => {
+  process.env.ASH_DAYBOOK_AUTO_REFRESH = '1';
+  const original = snapshot();
+  let failed = false;
+  const service = source(async () => failed
+    ? Response.json({ error: 'Private database details' }, { status: 500 })
+    : response(original));
+  await service.refreshDaybookSource();
+  failed = true;
+  now += DAYBOOK_AUTO_INTERVAL_MS;
+  const status = await service.tickDaybookAutoRefresh();
+  assert.match(status.lastError!, /hosted service returned an error/i);
+  assert.doesNotMatch(JSON.stringify(status), /Private database details|could not be reached/);
+  assert.equal(status.hasSnapshot, true);
+  assert.equal(status.stale, true);
+  assert.equal(status.automatic.paused, false);
+  assert.equal(status.automatic.nextRefreshAt, new Date(now + DAYBOOK_AUTO_INTERVAL_MS).toISOString());
+  const state = await service.getDaybookSource();
+  assert.deepEqual(state.snapshot, original);
+  failed = false;
+  now += DAYBOOK_AUTO_INTERVAL_MS;
+  const recovered = await service.tickDaybookAutoRefresh();
+  assert.equal(recovered.lastError, null);
+});
+
 test('a failed mirror replacement rolls back deleted records and keeps the previous snapshot', async () => {
   const original = snapshot(); let next = original;
   const service = source(async () => response(next));

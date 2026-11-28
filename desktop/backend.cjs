@@ -24,5 +24,12 @@ try {
     || !fs.statSync(entry).isFile() || process.env.ASH_DESKTOP_RUNTIME !== '1'
     || process.env.APP_URL !== 'http://127.0.0.1:3048' || process.env.HOSTNAME !== '127.0.0.1' || process.env.PORT !== '3048'
     || !/^[a-f\d]{64}$/.test(process.env.ASH_DESKTOP_LAUNCH_TOKEN || '')) process.exit(1);
-  require(entry);
+  const { readRemoteConfiguration, createRemoteProxy } = require('./remote-backend.cjs');
+  const remote = readRemoteConfiguration();
+  if (remote) {
+    const proxy = createRemoteProxy(remote);
+    proxy.server.on('error', () => process.exit(1));
+    proxy.server.listen(3048, '127.0.0.1');
+    process.on('SIGTERM', () => { void proxy.close().finally(() => process.exit(0)); });
+  } else require(entry);
 } catch { process.exit(1); }

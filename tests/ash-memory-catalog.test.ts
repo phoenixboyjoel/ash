@@ -20,8 +20,16 @@ before(async()=>{
 });
 beforeEach(async()=>{
   process.env.ASH_CATALOG_ENABLED='1';
+  delete process.env.ASH_CATALOG_DISCOVERY_ENABLED;
   await (await db()).batch(['DELETE FROM ash_catalog_entries','DELETE FROM ash_catalog_keys','DELETE FROM ash_catalog_state',
     'DELETE FROM items','DELETE FROM ash_memory_projects','DELETE FROM ash_memories','DELETE FROM ash_turns'],'write');
+});
+test('saved catalog provenance survives disabling PC discovery',async()=>{
+  process.env.ASH_CATALOG_DISCOVERY_ENABLED='0';
+  const project=await create();await connect(project);const {snapshot}=await exportAshMemorySnapshot(input([project]));
+  assert.equal(snapshot.projects[0].catalog?.sourceUpdatedAt,'2025-02-01T00:00:00.000Z');
+  assert.equal(snapshot.projects[0].catalog?.observedAt,stamp);
+  assert.equal(snapshot.projects[0].catalog?.summary,'Historical orbital orchard prototype.');
 });
 after(async()=>{
   closeDatabase();for(const key of Object.keys(process.env))if(!(key in original))delete process.env[key];Object.assign(process.env,original);

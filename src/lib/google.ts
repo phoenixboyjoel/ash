@@ -539,11 +539,12 @@ async function acquireSyncLock(accountId: string, now: number) {
     ON CONFLICT(account_id) DO UPDATE SET lease_token=excluded.lease_token,expires_at=excluded.expires_at WHERE google_sync_locks.expires_at <= ? RETURNING lease_token`, [accountId, token, now + 120000, now]);
   return result.rows.length ? token : null;
 }
-async function currentAccess(account: Account, fetcher: Fetcher, signal: AbortSignal, now: number) {
+async function currentAccess(account: Account, fetcher: Fetcher, signal: AbortSignal, now: number, validateScopes?: (scopes: string[]) => void) {
   const credentials = decryptGoogleSecret<Credentials>(account.credentials, `account:${account.owner_id}:${account.id}`);
   if (credentials.expiresAt > now + 60000) return credentials.accessToken;
   const refreshed = await exchangeToken({ grant_type: 'refresh_token', refresh_token: credentials.refreshToken }, fetcher, signal);
   const next = { ...credentials, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token || credentials.refreshToken, expiresAt: now + refreshed.expires_in * 1000, scopes: refreshed.scope?.split(/\s+/) || credentials.scopes };
+  validateScopes?.(next.scopes);
   const encrypted = encryptGoogleSecret(next, `account:${account.owner_id}:${account.id}`);
   const changed = await execute('UPDATE google_accounts SET credentials = ? WHERE id = ? AND owner_id = ? AND credentials = ?', [encrypted, account.id, account.owner_id, account.credentials]);
   if (!changed.rowsAffected) throw new GoogleFailure('unavailable', 'The Google connection changed during refresh. Try again.');
@@ -551,7 +552,36 @@ async function currentAccess(account: Account, fetcher: Fetcher, signal: AbortSi
   return next.accessToken;
 }
 
-/** All provider reads finish before this transaction replaces the snapshot/imports notes. */
+/** Hosted funding evidence only. OAuth material stays inside this module. */
+export async function withStudioGmailRead<T>(ownerId: string, fetcher: Fetcher, signal: AbortSignal, now: number,
+  read: (get: (path: string, parameters?: Record<string, string>) => Promise<Response>) => Promise<T>): Promise<T> {
+  ownerOnly(ownerId);
+  try { configuration(); } catch { throw new StoreError('Funding mail server configuration is unavailable; monitoring coverage is incomplete.', 503); }
+  // Existing hosted credentials are authoritative; evidence reads do not initialize
+  // unrelated Google import schedules or connection-control records.
+  const matching = (await execute('SELECT * FROM google_accounts WHERE owner_id=? AND email=?', [ownerId, STUDIO_GOOGLE_EMAIL])).rows as unknown as Account[];
+  if (matching.length !== 1 || !matching[0].gmail_enabled) throw new StoreError('Funding mail requires one existing studio Gmail connection.', 403);
+  const account = matching[0];
+  const allowed = new Set<string>(['openid', 'email', 'profile', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile', ...Object.values(GOOGLE_SCOPES)]);
+  const validateScopes = (scopes: string[]) => {
+    if (!Array.isArray(scopes) || !scopes.includes(GOOGLE_SCOPES.gmail) || scopes.some(scope => !allowed.has(scope))) {
+      throw new StoreError('Funding mail requires the existing read-only Google permissions.', 403);
+    }
+  };
+  validateScopes(decryptGoogleSecret<Credentials>(account.credentials, `account:${ownerId}:${account.id}`).scopes);
+  const accessToken = await currentAccess(account, fetcher, signal, now, validateScopes);
+  return read(async (path, parameters = {}) => {
+    if (!/^(profile|messages|messages\/[A-Za-z0-9_-]+(?:\/attachments\/[A-Za-z0-9_-]+)?)$/.test(path)) throw new StoreError('Unsupported funding mail evidence read.', 403);
+    const stillConnected = await execute('SELECT id FROM google_accounts WHERE id=? AND owner_id=? AND subject=? AND email=? AND credentials=? AND gmail_enabled=1',
+      [account.id, ownerId, account.subject, STUDIO_GOOGLE_EMAIL, account.credentials]);
+    if (stillConnected.rows.length !== 1) throw new StoreError('The studio Google connection changed. Funding coverage is incomplete.', 403);
+    const url = new URL(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`);
+    for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
+    return fetcher(url.href, { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` }, redirect: 'error', cache: 'no-store', signal });
+  });
+}
+
+/** Only a complete provider read can reconcile its snapshot; unchanged rows stay untouched. */
 async function saveSync(account: Account, lease: string, events: CalendarEvent[] | null, messages: UnreadBatch | null, errors: { calendar?: string; gmail?: string; drive?: string }, now: Date, driveFiles: GoogleDriveFile[] | null = null) {
   const settings = await getSettings(account.owner_id);
   const statements: InStatement[] = [];
@@ -559,8 +589,8 @@ async function saveSync(account: Account, lease: string, events: CalendarEvent[]
   if (events !== null) {
     const payload = JSON.stringify(events);
     if (Buffer.byteLength(payload) > 4_000_000) throw new GoogleFailure('unavailable', 'Calendar snapshot exceeded the bounded storage limit. The prior snapshot is retained.');
-    statements.push({ sql: 'DELETE FROM google_events WHERE account_id = ?', args: [account.id] },
-      { sql: "INSERT INTO google_events(account_id,event_id,payload) SELECT ?,json_extract(value,'$.id'),value FROM json_each(?)", args: [account.id, payload] },
+    statements.push({ sql: "DELETE FROM google_events WHERE account_id=? AND event_id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?))", args: [account.id, payload] },
+      { sql: "INSERT INTO google_events(account_id,event_id,payload) SELECT ?,json_extract(value,'$.id'),value FROM json_each(?) WHERE 1 ON CONFLICT(account_id,event_id) DO UPDATE SET payload=excluded.payload WHERE google_events.payload<>excluded.payload", args: [account.id, payload] },
       { sql: 'UPDATE google_accounts SET calendar_synced_at=?,calendar_error=NULL WHERE id=?', args: [now.toISOString(), account.id] });
   }
   if (messages !== null) {
@@ -578,7 +608,7 @@ async function saveSync(account: Account, lease: string, events: CalendarEvent[]
           WHERE EXISTS(SELECT 1 FROM google_gmail_imports WHERE import_key=? AND item_id=?)`, args: [id, account.owner_id, JSON.stringify(item), item.createdAt, item.updatedAt, key, id] });
       const metadata:EmailSource={account:account.email.toLowerCase(),sender:senderAddress(header('From')),subject:title,snippet:clean(message.snippet,12000),receivedAt:new Date(Number(message.internalDate)).toISOString(),labels:message.labelIds,
         bulk:!!(header('List-ID')||header('List-Unsubscribe'))||/^(bulk|list)$/i.test(header('Precedence')),automated:!!header('Auto-Submitted')&&header('Auto-Submitted').toLowerCase()!=='no'};
-      statements.push({sql:'INSERT INTO email_sources(item_id,owner_id,payload) SELECT item_id,?,? FROM google_gmail_imports WHERE import_key=? ON CONFLICT(item_id) DO UPDATE SET payload=excluded.payload',args:[account.owner_id,JSON.stringify(metadata),key]});
+      statements.push({sql:'INSERT INTO email_sources(item_id,owner_id,payload) SELECT item_id,?,? FROM google_gmail_imports WHERE import_key=? ON CONFLICT(item_id) DO UPDATE SET payload=excluded.payload WHERE email_sources.payload<>excluded.payload',args:[account.owner_id,JSON.stringify(metadata),key]});
     }
     statements.push({sql:'INSERT INTO google_gmail_scan(account_id,page_token,last_scan_at,cycle_completed_at) VALUES(?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET page_token=excluded.page_token,last_scan_at=excluded.last_scan_at,cycle_completed_at=COALESCE(excluded.cycle_completed_at,google_gmail_scan.cycle_completed_at)',args:[account.id,messages.nextPageToken,now.toISOString(),messages.nextPageToken?null:now.toISOString()]});
     statements.push({ sql: 'UPDATE google_accounts SET gmail_synced_at=?,gmail_error=NULL WHERE id=?', args: [now.toISOString(), account.id] });
@@ -588,8 +618,9 @@ async function saveSync(account: Account, lease: string, events: CalendarEvent[]
   if (account.drive_enabled) {
     statements.push({ sql: 'UPDATE google_drive_accounts SET last_attempt_at=? WHERE account_id=?', args: [now.toISOString(), account.id] });
     if (driveFiles !== null) {
-      statements.push({ sql: 'DELETE FROM google_drive_files WHERE account_id=?', args: [account.id] },
-        { sql: "INSERT INTO google_drive_files(account_id,file_id,payload) SELECT ?,json_extract(value,'$.id'),value FROM json_each(?)", args: [account.id, JSON.stringify(driveFiles)] },
+      const payload = JSON.stringify(driveFiles);
+      statements.push({ sql: "DELETE FROM google_drive_files WHERE account_id=? AND file_id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?))", args: [account.id, payload] },
+        { sql: "INSERT INTO google_drive_files(account_id,file_id,payload) SELECT ?,json_extract(value,'$.id'),value FROM json_each(?) WHERE 1 ON CONFLICT(account_id,file_id) DO UPDATE SET payload=excluded.payload WHERE google_drive_files.payload<>excluded.payload", args: [account.id, payload] },
         { sql: "UPDATE google_drive_accounts SET last_success_at=?,error=NULL,coverage='complete_user_corpus',file_count=? WHERE account_id=?", args: [now.toISOString(), driveFiles.length, account.id] });
     }
     if (errors.drive) statements.push({ sql: 'UPDATE google_drive_accounts SET error=? WHERE account_id=?', args: [errors.drive, account.id] });

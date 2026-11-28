@@ -13,6 +13,12 @@ No OneDrive writes. Existing PFS Hub files are reference only.
 ## Editing and verification workflow
 Use direct file edits and CLI commands for ASH implementation, builds, installation and routine verification. Computer control is not a prerequisite for editing or shipping a change. Reserve it for visual or interaction checks that materially need the real interface, and state when those checks were not performed. Prefer automated checks that do not interrupt Joel's mouse or keyboard.
 
+## Shared agent memory
+Read `C:\Users\phoen\ASH\AGENTS.md` when work depends on Joel's saved context.
+The existing `scripts/ash-memory/cli.ts` and `C:\Users\phoen\ASH\ash-memory.cmd`
+provide the common memory interface to local agents. Pass that guide to delegated
+workers and verify access when their runtime or working directory differs.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

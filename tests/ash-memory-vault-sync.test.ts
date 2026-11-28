@@ -10,6 +10,7 @@ import { buildAshMemoryContext, createAshMemory, exportAshMemorySnapshot, getAsh
 import { closeDatabase, createItem, db } from '../src/lib/store';
 import type { DaybookSourceState } from '../src/lib/daybook-source';
 import type { OrganizerItem } from '../src/lib/types';
+import { runAshMemoryCli } from '../scripts/ash-memory/cli';
 
 const original = { ...process.env }, origin = 'https://synthetic-vault-worker.example';
 let root: string;
@@ -120,6 +121,29 @@ test('modified forgotten memories require review; unchanged forgotten files are 
   }
 });
 
+test('a delayed automatic Mac publication excludes manual CLI fetches until it finishes, then Forget cannot be reversed', async () => {
+  const f = await fixture(), entered = deferred(), release = deferred();
+  const client = await db();
+  await client.execute({ sql: "INSERT OR IGNORE INTO owners(id,password_hash,created_at) VALUES('owner','synthetic',?)", args: [new Date().toISOString()] });
+  await client.execute(`CREATE TABLE IF NOT EXISTS daybook_source_state(owner_id TEXT PRIMARY KEY,source_origin TEXT,fetched_at TEXT,generated_at TEXT,last_attempt_at TEXT,last_error TEXT,lease_token TEXT,lease_expires_at TEXT,snapshot_payload TEXT)`);
+  await client.execute({ sql: 'INSERT OR REPLACE INTO daybook_source_state(owner_id,source_origin,fetched_at,generated_at,snapshot_payload) VALUES(?,?,?,?,?)', args: ['owner', origin, f.state.fetchedAt!, f.state.generatedAt!, JSON.stringify(f.state.snapshot)] });
+  const environment = path.join(f.directory, 'environment.mjs');
+  await writeFile(environment, 'export const personalEnv=' + JSON.stringify({ ...f.environment, SESSION_SECRET: 'synthetic-cli-session-secret-at-least-32-characters', DAYBOOK_SOURCE_TOKEN_FILE: path.join(f.directory, 'unused-token.json') }));
+  const worker = service(f, { publish: async (...args) => { entered.resolve(); await release.promise; return publishAshMemoryVault(...args); } });
+  const older = worker.tick(); await entered.promise;
+  const outputs: string[] = [];
+  const manual = () => runAshMemoryCli(['--vault', f.vault, '--environment', environment, 'sync'], { out: value => outputs.push(value), err: value => outputs.push(value) });
+  try {
+    await updateAshMemory({ ...scope(f), id: f.id, expectedRevision: 1, forgotten: true });
+    // Without the same operation lock, it publishes the newer snapshot before the delayed older publication resumes.
+    assert.equal(await manual(), 1); assert.equal(JSON.parse(outputs.at(-1)!).code, 'central_operation_busy');
+  } finally { release.resolve(); await older.catch(() => {}); }
+  assert.equal(await manual(), 0, outputs.at(-1));
+  await assert.rejects(readFile(path.join(f.vault, f.file)), { code: 'ENOENT' });
+  assert.doesNotMatch(await readFile(path.join(f.vault, 'README.md'), 'utf8'), /amber beacon/);
+  assert.doesNotMatch(await readFile(path.join(f.vault, '70-Meta', 'manifest.json'), 'utf8'), new RegExp(f.id));
+});
+
 test('acknowledgement failure preserves a committed change and exact retry never increments it twice', async () => {
   const f = await fixture(); let failOnce = true;
   const worker = service(f, { acknowledge: async (...args) => {
@@ -166,7 +190,7 @@ test('read-only and provenance edits, and missing files, are conflicts rather th
   }
 });
 
-test('two service instances share one DB lease and a superseded holder cannot replace the newer receipt', async () => {
+test('two service instances share one DB lease and an expired lease cannot bypass the still-owned publication lock', async () => {
   for (const expire of [false, true]) {
     const f = await fixture(), entered = deferred(), release = deferred(); let blocked = false, secondReads = 0;
     const first = service(f, { source: async () => {
@@ -176,13 +200,18 @@ test('two service instances share one DB lease and a superseded holder cannot re
     const second = service(f, { source: async () => { secondReads++; return f.state; } });
     const firstRun = first.tick(); await entered.promise;
     if (expire) later(f, 90_001);
-    await second.tick();
-    if (expire) { assert.ok(secondReads > 0); assert.equal((await second.status()).state, 'current'); }
-    else { assert.equal(secondReads, 0); assert.equal((await second.status()).state, 'syncing'); }
-    const secondReceipt = expire ? (await second.status()).lastSuccessAt : null;
-    release.resolve(); await firstRun;
+    try {
+      await second.tick();
+      assert.equal(secondReads, 0);
+      if (expire) { assert.equal((await second.status()).state, 'error'); assert.equal((await second.status()).reason, 'operation_busy'); }
+      else assert.equal((await second.status()).state, 'syncing');
+    } finally { release.resolve(); await firstRun; }
+    if (expire) {
+      // The superseded holder must not replace the newer busy receipt. A later fresh tick can now publish.
+      assert.equal((await second.status()).reason, 'operation_busy');
+      await second.tick(); assert.ok(secondReads > 0);
+    }
     assert.equal((await second.status()).state, 'current');
-    if (expire) assert.equal((await second.status()).lastSuccessAt, secondReceipt);
     const lease = (await (await db()).execute('SELECT lease_token,lease_expires_at FROM ash_memory_vault_sync')).rows[0];
     assert.equal(lease.lease_token, null); assert.equal(lease.lease_expires_at, null);
   }

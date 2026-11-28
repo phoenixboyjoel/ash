@@ -104,12 +104,12 @@ try {
   }
   const manifest = JSON.parse(await readFile(path.join(resources, 'runtime/runtime-manifest.json'), 'utf8'));
   if (hash(await readFile(path.join(resources, 'runtime/node.exe'))) !== manifest.sha256) fail('runtime_checksum_mismatch');
-  for (const name of ['backend.cjs']) {
+  for (const name of ['backend.cjs', 'remote-backend.cjs']) {
     if (hash(await readFile(path.join(root, 'desktop', name))) !== hash(await readFile(path.join(resources, 'runtime', name)))) fail('backend_bootstrap_mismatch');
   }
   const desktopRequire = createRequire(path.join(root, 'desktop/package.json'));
   const asar = desktopRequire('@electron/asar');
-  for (const name of ['main.cjs', 'policy.cjs', 'profile.cjs', 'welcome.html', 'original-ash.cjs', 'original-ash-policy.cjs', 'original-ash-launch.cjs', 'original-ash-toolbar.html']) {
+  for (const name of ['main.cjs', 'policy.cjs', 'profile.cjs', 'remote-backend.cjs', 'welcome.html', 'original-ash.cjs', 'original-ash-policy.cjs', 'original-ash-launch.cjs', 'original-ash-toolbar.html']) {
     if (hash(await readFile(path.join(root, 'desktop', name))) !== hash(asar.extractFile(path.join(resources, 'app.asar'), name))) fail('desktop_shell_mismatch');
   }
   if (hash(await readFile(path.join(stage,'ash-cli.exe'))) !== hash(await readFile(path.join(resources,'../ash-cli.exe')))) fail('cli_launcher_mismatch');
@@ -134,6 +134,7 @@ try {
   const codes = ['unexpected_symbolic_link', 'development_artifact_found', 'private_path_found', 'unexpected_resource_type', 'packaged_file_list_mismatch',
     'packaged_file_content_mismatch', 'known_secret_found_in_package', 'runtime_checksum_mismatch', 'backend_bootstrap_mismatch',
     'desktop_shell_mismatch', 'bundled_native_probe_failed', 'cli_launcher_mismatch', 'cli_bundle_missing', 'cli_help_failed', 'cli_dependency_outside_package'];
-  console.error(JSON.stringify({ packageVerified: false, reason: codes.includes(error?.message) ? error.message : 'package_verification_failed' }));
+  console.error(JSON.stringify({ packageVerified: false, reason: codes.includes(error?.message) ? error.message : 'package_verification_failed',
+    kind: error?.code ?? error?.name, location: error?.stack?.match(/verify-package\.mjs:(\d+:\d+)/)?.[1] ?? null }));
   process.exitCode = 1;
 }

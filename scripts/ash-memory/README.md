@@ -1,5 +1,43 @@
 # ASH local Markdown memory
 
+## Current-store context for external agents — November 17, 2026
+
+`agent-hook.mjs` is the shared local context adapter for Codex and Claude Code.
+Unlike Markdown `search`, it calls the current production memory builder through
+the registered desktop profile and retains corrections, forgetting, provenance,
+organization and bounded relevance. It performs no inference, embedding request,
+provider refresh or job. The existing builder can prepare local lookup indexes;
+this does not create owner memories or change source records.
+
+```powershell
+'{"query":"task topic"}' | node 'Q:/Projects/life-organizer/scripts/ash-memory/agent-hook.mjs' context
+```
+
+Hook mode reads lifecycle JSON on stdin and returns `hookSpecificOutput` with
+`additionalContext`. SessionStart, SubagentStart and UserPromptSubmit are
+configured in both clients' user settings, preserving existing hooks. Codex's
+normal exact-definition review/trust remains required. A worker startup payload
+may lack the assignment text; the worker can use the same explicit lookup for
+its task. Errors return a visible unavailable marker rather than stale recall.
+
+The adapter caps input and output, has a 15-second child timeout and never logs
+prompts or memory bodies. Six concurrent production-store readers passed after
+fixing the CLI SQLite pool: a connection-local busy timeout now applies to its
+single connection rather than leaving other pooled connections unconfigured.
+No persistent SQLite journal or app-runtime configuration was changed.
+
+`subscription-guard.mjs` exports the strict subscription policy used by ASH's
+managed Claude worker. Its former global UserPromptSubmit registration was
+removed on November 18 UTC because probing a separate CLI account cannot
+establish the native application's current authentication and blocked Joel's
+authorized Claude use. Direct script execution is inert for sessions that cached
+the old command; it starts no probe or model call. Its exported policy still
+rejects API/cloud overrides and unverified claude.ai authentication at ASH's
+worker boundary. The native user setting `forceLoginMethod` remains `claudeai`.
+Codex retains `forced_login_method="chatgpt"`. Shared-memory and original studio
+hooks remain configured. No API or oversight fallback is authorized.
+[Coverage and repair](../../docs/personal-control-center/shared-agent-memory.md).
+
 ## Automatic app sync — October 27, 2026
 
 The connected app has an in-process worker, enabled by `ASH_MEMORY_VAULT_SYNC=1` and an absolute `ASH_MEMORY_VAULT_PATH`. It checks every 30 seconds, returns existing knowledge-note body edits after two stable observations at least 30 seconds apart, and exports eligible database updates. It does not automatically import Inbox drafts, apply project/discussion reference edits, interpret file deletion as Forget, or resolve conflicting versions silently. [Behavior, lifecycle and verification](../../docs/personal-control-center/automatic-markdown-memory.md).

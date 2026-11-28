@@ -113,3 +113,39 @@
 /* Selected navigation stays distinct on the shared dark surfaces. */
 .ash-home .home-nav button.active{background:var(--ash-accent-soft);color:var(--ash-accent)}
 .ash-home .home-nav button:hover{background:var(--ash-raised)}
+
+/* Six primary destinations. Disclosure destinations remain ordinary buttons,
+   with no horizontal scroll or hidden labels on the phone. */
+.ash-home .home-topbar-inner{min-height:78px;padding-block:12px;gap:18px;flex-wrap:wrap}
+.ash-home .home-brand{font-size:24px;gap:10px}.ash-home .home-brand-mark{width:42px;height:42px;font-size:27px}
+.ash-home .home-grouped-nav{gap:4px;margin-inline:0;min-width:0}
+/* Services' older horizontally-scrolling nav clips absolute disclosure menus on both axes. */
+.ash-home .home-nav.home-grouped-nav{overflow:visible}
+.ash-home .home-grouped-nav>button,.ash-home .home-nav-group>button{padding:0 10px;gap:6px;font-size:14px;min-height:44px;white-space:nowrap;border-radius:10px}
+.ash-home .home-nav-group{position:relative;min-width:0}
+.ash-home .home-nav-group>button[aria-expanded="true"]{background:var(--ash-raised);color:var(--ash-text)}
+.ash-home .home-nav-chevron{transition:transform .13s ease}.ash-home [aria-expanded="true"]>.home-nav-chevron{transform:rotate(180deg)}
+.ash-home .home-nav-destinations{position:absolute;z-index:25;top:calc(100% + 6px);left:0;width:max-content;min-width:216px;max-width:calc(100vw - 32px);padding:6px;list-style:none;margin:0;border:1px solid var(--ash-control-border);background:var(--ash-surface);border-radius:12px;box-shadow:0 12px 30px var(--ash-shadow)}
+.ash-home .home-nav-destinations[hidden]{display:none}
+.ash-home .home-nav-destinations button{width:100%;justify-content:flex-start;gap:10px;min-height:44px;padding:9px 13px;text-align:left;white-space:normal;font-size:14px;border-radius:8px}
+.ash-home .home-topbar-tools,.ash-home .home-topbar-tools.is-workspace{width:auto;margin-left:auto;gap:12px}
+.ash-home .home-search{width:clamp(190px,17vw,280px)}.ash-home .home-search input{height:44px;border-radius:12px}.ash-home .home-search>svg{top:11px}.ash-home .home-search button{top:0}
+@media(max-width:1360px){
+  .ash-home .home-topbar-inner{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px}
+  .ash-home .home-topbar-tools{grid-column:2;grid-row:1;width:auto;justify-content:flex-end}
+  .ash-home .home-search{width:min(100%,300px);flex:0 1 300px}
+  .ash-home .home-grouped-nav{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+}
+@media(max-width:640px){
+  .ash-home .home-topbar-inner{padding:12px 14px;gap:10px}
+  .ash-home .home-grouped-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+  .ash-home .home-grouped-nav>button,.ash-home .home-nav-group>button{width:100%;padding-inline:6px;justify-content:center;gap:5px;white-space:normal;font-size:13px;line-height:1.25}
+  .ash-home .home-grouped-nav>button>svg,.ash-home .home-nav-group>button>svg:first-child{display:none}
+  .ash-home .home-nav-group>button>.home-nav-chevron{width:13px;height:13px}
+  .ash-home .home-nav-group:nth-child(2) .home-nav-destinations{left:50%;transform:translateX(-50%)}
+  .ash-home .home-nav-group:nth-child(3) .home-nav-destinations{left:auto;right:0}
+  .ash-home .home-nav-destinations button{padding:9px 12px;justify-content:flex-start}
+  .ash-home .home-topbar-tools,.ash-home .home-topbar-tools.is-workspace{width:100%;min-width:0;gap:8px}
+  .ash-home .home-search input{font-size:13px;height:44px;padding-left:34px}
+  .ash-home .home-search>svg{left:10px;top:12px;width:16px;height:16px}
+}
