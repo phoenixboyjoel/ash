@@ -2,9 +2,10 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import type { Duplex } from 'node:stream';
-import { mkdir, lstat, open, realpath, readFile, type FileHandle } from 'node:fs/promises';
+import { mkdir, lstat, open, stat, realpath, readFile, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { AshRuntimeError, runAshTurn, type AshTurnOptions, type AshTurnResult } from './ash-codex';
+import { runProjectWorker } from './ash-project-review';
 import { readPcFile } from './ash-pc-files';
 import { probePcRoutine } from './ash-pc-routines';
 import { pcAnswer, pcEvent, pcRun, pcRunId, pcToolResult, pcTokenPattern, PC_REQUEST_LIMIT, PC_EVENT_LIMIT,
@@ -73,8 +74,8 @@ export function createPcWorker(config: Config) {
   const jobs = new Map<string, Job>(), running = new Set<Promise<void>>();
   const readLookups = new Set<Promise<Result>>();
   const read = config.read ?? ((input, signal) => readPcFile(input, undefined, signal));
-  const delegate = config.delegate ?? (async (provider, options) => provider === 'codex' ? runAshTurn(options)
-    : (await import('./ash-claude')).runClaudeTurn(options));
+  const delegate = config.delegate ?? ((provider, options) => runProjectWorker(options, async scoped =>
+    provider === 'codex' ? runAshTurn(scoped) : (await import('./ash-claude')).runClaudeTurn(scoped)));
   let enabled = false, nativeActive = false, receiptDirectory = '';
 
   function permitted(req: IncomingMessage) {
@@ -153,7 +154,7 @@ export function createPcWorker(config: Config) {
         };
         // Revalidate the parent immediately before any native worker starts.
         await before(); control.signal.throwIfAborted();
-        result = await delegate(run.provider, { ...run.options, signal: control.signal,
+        result = await delegate(run.provider, { ...run.options, runId: id, signal: control.signal,
           onBeforeAction: before,
           onActivity: activity => { send({ type: 'activity', activity }); },
           onDelta: text => { send({ type: 'delta', text }); },
@@ -182,14 +183,14 @@ export function createPcWorker(config: Config) {
       // question answers in the receipt. The transport token is not in the native
       // process environment; still redact it defensively if echoed in a result.
       const event = pcEvent.parse({ type: 'result', result });
-      const outcome = 'status' in result ? { status: result.status, text: result.text.replace(new RegExp(config.token, 'gi'), '[redacted]') } : undefined;
+      const outcome = 'status' in result ? { status:result.status, ...(result.model ? { model:result.model } : {}), ...(result.effort ? { effort:result.effort } : {}), text: result.text.replace(new RegExp(config.token, 'gi'), '[redacted]') } : undefined;
       await finishReceipt(receipt, outcome?.status === 'interrupted' ? 'interrupted' : 'completed', undefined, outcome);
       send(event);
     } catch (error) {
       const failure = safeError(error);
       if (receipt) await finishReceipt(receipt, 'uncertain', failure.code).catch(() => {});
       if (!res.headersSent) json(res, 503);
-      else send({ type: 'error', code: failure.code });
+      else send({ type: 'error', code: failure.code, ...(failure.code === 'invalid_input' ? { reason: failure.message.slice(0,300) } : {}) });
     } finally {
       clearTimeout(timer); if (heartbeat) clearInterval(heartbeat);
       control.abort(noAction()); jobs.delete(id);
@@ -205,12 +206,21 @@ export function createPcWorker(config: Config) {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' });
       res.end(JSON.stringify({ ready: true, host: 'Windows PC' })); return;
     }
-    if (req.method !== 'POST' || !['/v1/run', '/v1/answer', '/v1/receipt'].includes(req.url ?? '')) return json(res, 404);
+    if (req.method !== 'POST' || !['/v1/run', '/v1/answer', '/v1/receipt', '/v1/availability'].includes(req.url ?? '')) return json(res, 404);
     if (req.headers['content-type'] !== 'application/json' || req.headers['transfer-encoding'] ||
       !/^\d+$/.test(req.headers['content-length'] ?? '')) return json(res, 400);
     const length = Number(req.headers['content-length']);
     if (length <= 0 || length > PC_REQUEST_LIMIT) return json(res, 413);
     const body = await input(req);
+    if (req.url === '/v1/availability') {
+      if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) return json(res,400);
+      const installed = async (binary?: string) => !!binary && path.isAbsolute(binary) && !!(await stat(binary).catch(() => null))?.isFile();
+      const codex = !nativeActive && process.env.ASH_CODEX_ENABLED === '1' && await installed(process.env.ASH_CODEX_BINARY);
+      const claude = !nativeActive && await installed(process.env.ASH_CLAUDE_BINARY ??
+        path.join(process.env.APPDATA ?? '', 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe'));
+      res.writeHead(200, { 'Content-Type':'application/json','Cache-Control':'no-store',Connection:'close' });
+      res.end(JSON.stringify({codex,claude})); return;
+    }
     if (req.url === '/v1/receipt') {
       const parsed = pcRunId.safeParse((body as {runId?: unknown})?.runId); if (!parsed.success || Object.keys(body as object).length !== 1) return json(res, 400);
       const filename = path.join(receiptDirectory, parsed.data.toLowerCase() + '.ndjson');

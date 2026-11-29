@@ -20,7 +20,7 @@ export interface CatalogEntry extends CatalogDiscoveredEntry {
 }
 export interface CatalogState { sourceOrigin:string; entries:CatalogEntry[]; chats:CatalogChat[]; sources:CatalogSourceReport[]; observedAt:string|null; refreshing:boolean; lastError:string|null }
 export interface CatalogProjectContext {
-  catalogId:string; needsReview:boolean; summary:string; reportedStatus:string|null; sourceUpdatedAt:string|null;
+  paths?: string[]; catalogId:string; needsReview:boolean; summary:string; reportedStatus:string|null; sourceUpdatedAt:string|null;
   observedAt:string; links:CatalogLink[]; chats:CatalogChat[]; sourceMissing:boolean;
 }
 export interface CatalogConnectResult { connected:number; alreadyConnected:number; heldForReview:number; uncertain:number; failed:number; errors:string[] }

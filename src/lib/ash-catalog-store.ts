@@ -196,6 +196,6 @@ export async function getCatalogProjectContext(origin:string,projectId:string,ow
   catalogScope(origin,owner);z.uuid().parse(projectId);const state=await getCatalogState(origin,owner);
   const entry=state.entries.find(entry=>entry.daybookProjectId===projectId);if(!entry)return null;
   const keys=new Set(entry.sourceKeys);
-  return {catalogId:entry.id,needsReview:!entry.reviewedAt,summary:entry.summary,reportedStatus:entry.reportedStatus,sourceUpdatedAt:entry.sourceUpdatedAt,
+  return {paths:entry.conflict ? [] : entry.paths,catalogId:entry.id,needsReview:!entry.reviewedAt,summary:entry.summary,reportedStatus:entry.reportedStatus,sourceUpdatedAt:entry.sourceUpdatedAt,
     observedAt:entry.lastSeenAt,links:entry.links,chats:state.chats.filter(chat=>chat.projectSourceKeys.some(key=>keys.has(key))),sourceMissing:entry.sourceMissing||!entry.available};
 }

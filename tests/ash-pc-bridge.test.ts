@@ -8,7 +8,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { createPcWorker } from '../src/lib/ash-pc-worker';
-import { readRemotePcFile, runRemotePcTurn, probeRemotePcRoutine, readRemotePcReceipt } from '../src/lib/ash-pc-bridge';
+import { readRemotePcFile, remoteWorkerAvailability, runRemotePcTurn, probeRemotePcRoutine, readRemotePcReceipt } from '../src/lib/ash-pc-bridge';
 
 const token = 'a'.repeat(64);
 const cert = readFileSync(path.join(process.cwd(), 'tests/fixtures/ash-lan-tls/worker.crt'), 'utf8');
@@ -292,4 +292,25 @@ test('disconnect aborts a stranded read and worker close need not await the unre
   await Promise.race([f.worker.close(), new Promise((_, reject) => timeout.addEventListener('abort', () => reject(new Error('Worker close stranded')), { once: true }))]);
   const record = await readFile(path.join(f.directory, `${runId}.ndjson`), 'utf8');
   assert.match(record, /"state":"uncertain"/);
+});
+test('routing probes native binary availability without starting either worker', async t => {
+  const prior = {...process.env}; let starts=0;
+  try {
+    process.env.ASH_CODEX_ENABLED='1'; process.env.ASH_CODEX_BINARY=process.execPath;
+    process.env.ASH_CLAUDE_BINARY=path.join(tmpdir(),'missing-fixture-claude-'+randomUUID());
+    const f=await fixture(t,{delegate:async()=>{starts++;return {text:'',status:'completed'};}});
+    assert.deepEqual(await remoteWorkerAvailability(undefined,{env:f.env}),{codex:true,claude:false});
+    assert.equal(starts,0); assert.equal((await readdir(f.directory)).length,0);
+  } finally {process.env=prior;}
+});
+
+test('task worktree intent and review evidence cross pinned TLS, while the receipt omits the diff', async t => {
+  const runId=randomUUID(), evidence={base:'b'.repeat(40),disposition:'changed' as const,diff:'private fixture diff',testsPassed:true,testOutput:'passed'};
+  const f=await fixture(t,{ delegate:async (_provider,options)=>{
+    assert.equal(options.runId,runId);assert.equal(options.workerProfile,'build');assert.equal(options.buildProject,'Q:/Projects/sample');
+    assert.ok(options.collectChanges);return {text:'authored',status:'completed',evidence};
+  }});
+  const result=await runRemotePcTurn('claude',{prompt:'Build fixture',workerProfile:'build',collectChanges:true,runId,buildProject:'Q:/Projects/sample'},{env:f.env});
+  assert.deepEqual(result.evidence,evidence);
+  assert.doesNotMatch(await readFile(path.join(f.directory,runId+'.ndjson'),'utf8'),/private fixture diff/);
 });

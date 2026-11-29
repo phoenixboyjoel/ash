@@ -34,5 +34,8 @@ export function mergeAshActivity(current: AshChatActivity[], activity: AshChatAc
   if (!clean.id || !['running', 'completed', 'failed'].includes(clean.status)) return current;
   const existing = current.findIndex(item => item.id === clean.id);
   if (existing >= 0) return current.map((item, index) => index === existing ? clean : item);
-  return [...current, clean].slice(-ASH_ACTIVITY_LIMIT);
+  const updated = [...current, clean];
+  if (updated.length <= ASH_ACTIVITY_LIMIT) return updated;
+  const route = updated.find(item => item.type === 'routing' && item.id === 'routing');
+  return route ? [route, ...updated.filter(item => item !== route).slice(1 - ASH_ACTIVITY_LIMIT)] : updated.slice(-ASH_ACTIVITY_LIMIT);
 }

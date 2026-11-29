@@ -175,8 +175,10 @@ export function createAshChatService(runtime: Runtime, active = new Map<string, 
       if ((source === 'home' && requestedOrigin !== memoryOrigin) || (requestedOrigin !== undefined && requestedOrigin !== memoryOrigin)) throw new StoreError('The Daybook connection changed. Reload this view before asking Ash.', 409);
       const existing = await getAshTurn(requestId, conversationId, owner);
       if (existing) return existingReply(existing, message);
-      const connection = await runtime.status();
-      if (!connection.available) throw new StoreError(connection.reason || 'Ash is not connected on this computer.', 503);
+      if (!(process.env.ASH_MAIN_RUNTIME === 'mac-ollama' && /^\s*\/(codex|claude)\s+\S/i.test(message))) {
+        const connection = await runtime.status();
+        if (!connection.available) throw new StoreError(connection.reason || 'Ash is not connected on this computer.', 503);
+      }
       const claim = await claimAshTurn({ requestId, projectId: conversationId, projectSource, homeSource: homeContext?.sourceOrigin, message,
         contextSnapshot: homeContext?.briefing ?? formatProjectBriefing(projectSnapshot!.context), contextGeneratedAt: homeContext?.generatedAt ?? projectSnapshot!.context.generatedAt }, owner);
       if (!claim.created) return existingReply(claim.turn, message);
@@ -240,8 +242,18 @@ export function createAshChatService(runtime: Runtime, active = new Map<string, 
             catch (error) { controller.abort(); throw error; }
             if (controller.signal.aborted) throw new AshRuntimeError('interrupted');
           };
+          const authorEvent = history.messages.flatMap(m => m.activity ?? []).reverse()
+            .find(a => a.type === 'worker-author' && a.status === 'completed');
+          const previousAuthor = authorEvent?.id === 'author-codex' ? 'codex' : authorEvent?.id === 'author-claude' ? 'claude' : undefined;
           const result = await runtime.run({
-            ownerRequest: message,
+            ownerRequest: message, runId: requestId,
+            routeContext: {
+              projectId: source === 'home' ? undefined : projectId,
+              projectTitle: projectSnapshot?.context.project.title,
+              projectFolder: projectSnapshot?.context.catalog && !projectSnapshot.context.catalog.sourceMissing &&
+                projectSnapshot.context.catalog.paths?.length === 1 ? projectSnapshot.context.catalog.paths[0] : undefined,
+              lastAuthor: previousAuthor,
+            },
             prompt: [
               source === 'home' ? 'You are ASH, Automated Studio Helper, in the private Home conversation across the owner’s projects. Speak plainly and help the user organize and resume work.' : 'You are ASH, Automated Studio Helper, in a private project conversation. Speak plainly and help the user resume work.',
               'Use the newest saved snapshot below as the reference for project facts. Earlier snapshots may be stale.',

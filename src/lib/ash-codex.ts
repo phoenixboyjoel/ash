@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { isLocalAshRuntime } from './runtime-mode';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { reviewInstructions, type ReviewEvidence } from './ash-review';
 import { safeAshQuestionUrl } from './ash-chat-events';
 
 /** Operational ceiling, not a three-minute limit on ordinary assistant work. */
@@ -45,6 +46,14 @@ export interface AshQuestionAnswers { answers: Record<string, { answers: string[
 export interface AshTurnOptions {
   /** Original current owner text, separate from quoted context/history. */
   ownerRequest?: string;
+  routeContext?: import('./ash-router').RouteContext;
+  runId?: string;
+  buildProject?: string;
+  collectChanges?: boolean;
+  resumeTask?: { id: string; base: string };
+  workerProfile?: 'build' | 'review';
+  taskTree?: import('./ash-task-tree').TaskTree; // PC-side only
+
   prompt: string;
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
@@ -58,7 +67,7 @@ export interface AshTurnOptions {
   onActivity?: (activity: AshActivity) => void;
   onQuestion?: (question: AshQuestion, signal: AbortSignal) => Promise<AshQuestionAnswers>;
 }
-export interface AshTurnResult { text: string; status: 'completed' | 'interrupted' }
+export interface AshTurnResult { text: string; status: 'completed' | 'interrupted'; model?: string; effort?: string; evidence?: ReviewEvidence }
 
 const DISABLED_FEATURES = [
   'apps', 'plugins', 'hooks', 'plugin_hooks', 'shell_tool', 'unified_exec', 'multi_agent', 'multi_agent_v2',
@@ -623,7 +632,8 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
   }
 
   async function runAshTurn(options: AshTurnOptions): Promise<AshTurnResult> {
-    const env = getEnv(); const selected = configuration(env); checkQuarantine();
+    const env = options.taskTree ? { ...getEnv(), ASH_WORKSPACE_ROOT: options.taskTree.cwd } : getEnv();
+    const selected = configuration(env); checkQuarantine();
     if (!options.prompt.trim() || options.prompt.length > 40_000) throw new AshRuntimeError('invalid_input');
     let outputSchema: JsonObject | undefined;
     if (options.outputSchema !== undefined) {
@@ -670,8 +680,8 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
         ephemeral: true, serviceName: 'ash_local_project_chat',
         model: selected.model, modelProvider: 'openai', cwd: space.cwd, approvalPolicy: 'never',
         sandbox: profile === 'planner' ? 'read-only' : 'danger-full-access',
-        ...(profile === 'planner' ? { baseInstructions: PLANNER_INSTRUCTIONS,
-          developerInstructions: 'The user explicitly requested this Ash reply. Only the provided saved context and this conversation are available. Proposed changes require a separate review and save action.' }
+        ...(profile === 'planner' ? { baseInstructions: options.workerProfile === 'review' ? reviewInstructions : PLANNER_INSTRUCTIONS,
+          developerInstructions: options.workerProfile === 'review' ? reviewInstructions : 'The user explicitly requested this Ash reply. Only the provided saved context and this conversation are available. Proposed changes require a separate review and save action.' }
           : { developerInstructions: ASSISTANT_INSTRUCTIONS,
             ...(tools.length ? { dynamicTools: tools.map(tool => ({ type: 'function', ...tool })) } : {}) }),
       }));
@@ -722,7 +732,7 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
           }
           else if (method === 'turn/completed') {
             if (turn.status === 'completed') {
-              try { resolve({ text: outputSchema ? structuredAnswer(answers) : partialText, status: 'completed' }); }
+              try { resolve({ text: outputSchema ? structuredAnswer(answers) : partialText, status: 'completed', ...(options.runId ? { model: string(thread.model), effort: string(thread.reasoningEffort) || undefined } : {}) }); }
               catch (error) { reject(error); }
             }
             else if (turn.status === 'interrupted') resolve({ text: outputSchema ? '' : partialText, status: 'interrupted' });

@@ -5,6 +5,7 @@ import { checkServerIdentity } from 'node:tls';
 import { z } from 'zod';
 import { AshRuntimeError, MAX_TURN_DURATION_MS, type AshTurnOptions, type AshTurnResult } from './ash-codex';
 import { safeAshQuestionUrl } from './ash-chat-events';
+import { evidenceSchema } from './ash-review';
 import { pcRoutineProbeSchema } from './ash-pc-routines';
 
 // Private server-to-server protocol, never a renderer transport. TLS authenticates
@@ -23,6 +24,9 @@ const object = z.record(z.string(), z.unknown());
 const toolName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,99}$/);
 const toolSpec = z.object({ name: toolName, description: z.string().min(1).max(20_000), inputSchema: object }).strict();
 const turnOptions = z.object({ prompt: z.string().min(1).max(40_000).refine(value => !!value.trim()), ownerRequest: z.string().max(100_000).optional(),
+  collectChanges: z.boolean().optional(),
+  resumeTask: z.object({ id: pcRunId, base: z.string().regex(/^[a-f0-9]{40,64}$/) }).strict().optional(),
+  workerProfile: z.enum(['build','review']).optional(), buildProject: z.string().max(1024).optional(),
   outputSchema: object.optional(), tools: z.array(toolSpec).max(100).optional() }).strict().refine(value =>
     (!value.outputSchema || !value.tools?.length) && new Set(value.tools?.map(tool => tool.name)).size === (value.tools?.length ?? 0));
 export const pcRun = z.discriminatedUnion('kind', [
@@ -31,7 +35,7 @@ export const pcRun = z.discriminatedUnion('kind', [
   z.object({ runId: pcRunId, kind: z.literal('delegate'), provider: z.enum(['codex', 'claude']), options: turnOptions }).strict(),
 ]);
 export const pcToolResult = z.object({ success: z.boolean(), text: z.string().max(100_000) }).strict();
-const result = z.object({ status: z.enum(['completed', 'interrupted']), text: z.string().max(64_000) }).strict();
+const result = z.object({ status: z.enum(['completed', 'interrupted']), text: z.string().max(64_000), model: z.string().max(200).optional(), effort: z.string().max(100).optional(), evidence: evidenceSchema.optional() }).strict();
 const activity = z.object({ id: z.string().min(1).max(500), type: z.string().max(200), title: z.string().max(500),
   status: z.enum(['running', 'completed', 'failed']), detail: z.string().max(4000).optional() }).strict();
 const question = z.object({ id: z.string().min(1).max(200), kind: z.enum(['input', 'approval', 'elicitation']), title: z.string().max(500),
@@ -54,7 +58,7 @@ export const pcEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tool'), callbackId: pcRunId, name: toolName, args: z.unknown(), callId: z.string().min(1).max(500) }).strict(),
   z.object({ type: z.literal('question'), callbackId: pcRunId, question }).strict(),
   z.object({ type: z.literal('result'), result: z.union([pcToolResult, result]) }).strict(),
-  z.object({ type: z.literal('error'), code: z.enum(['disabled', 'local_only', 'not_signed_in', 'model_unavailable', 'runtime_unavailable', 'incompatible_runtime',
+  z.object({ type: z.literal('error'), reason: z.string().max(300).optional(), code: z.enum(['disabled', 'local_only', 'not_signed_in', 'model_unavailable', 'runtime_unavailable', 'incompatible_runtime',
     'turn_failed', 'timeout', 'interrupted', 'output_limit', 'busy', 'cleanup_uncertain', 'invalid_input', 'invalid_output']) }).strict(),
 ]);
 export type PcEvent = z.infer<typeof pcEvent>;
@@ -153,7 +157,7 @@ async function execute(run: PcRun, options: AshTurnOptions | undefined, dependen
           case 'heartbeat': break;
           case 'activity': if (run.kind !== 'delegate') throw new AshRuntimeError('invalid_output'); options?.onActivity?.(event.activity); break;
           case 'delta': if (run.kind !== 'delegate') throw new AshRuntimeError('invalid_output'); options?.onDelta?.(event.text); break;
-          case 'error': throw new AshRuntimeError(event.code);
+          case 'error': throw new AshRuntimeError(event.code, event.reason);
           case 'result':
             terminal = run.kind !== 'delegate' ? pcToolResult.parse(event.result) : result.parse(event.result);
             break;
@@ -194,9 +198,9 @@ export async function readRemotePcFile(input: unknown, signal?: AbortSignal, dep
 }
 
 export async function runRemotePcTurn(provider: 'codex' | 'claude', options: AshTurnOptions, dependency: Dependencies = {}): Promise<AshTurnResult> {
-  const { prompt, ownerRequest, outputSchema, tools } = options;
-  return result.parse(await execute(pcRun.parse({ runId: dependency.runId ?? randomUUID(), kind: 'delegate', provider,
-    options: { prompt, ownerRequest, outputSchema, tools } }), options, dependency, options.signal));
+  const { prompt, ownerRequest, outputSchema, tools, workerProfile, buildProject, collectChanges, resumeTask } = options;
+  return result.parse(await execute(pcRun.parse({ runId: dependency.runId ?? options.runId ?? randomUUID(), kind: 'delegate', provider,
+    options: { prompt, ownerRequest, outputSchema, tools, workerProfile, buildProject, collectChanges, resumeTask } }), options, dependency, options.signal));
 }
 
 export async function probeRemotePcRoutine(input: unknown, signal?: AbortSignal, dependency: Dependencies = {}): Promise<ToolResult> {
@@ -215,4 +219,18 @@ export async function readRemotePcReceipt(runId: string, signal?: AbortSignal, d
     for await (const raw of response) { const chunk = Buffer.from(raw); bytes += chunk.length; if (bytes > PC_EVENT_LIMIT) throw unavailable(); chunks.push(chunk); }
     return pcReceiptSchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
   } finally { clearTimeout(timeout); response?.destroy(); own.abort(); }
+}
+
+export async function remoteWorkerAvailability(signal?: AbortSignal, dependency: Dependencies = {}) {
+  const deadline = AbortSignal.timeout(3000);
+  const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  let response: IncomingMessage | undefined;
+  try {
+    response = await post(connection(dependency.env ?? process.env), '/v1/availability', {}, stop);
+    if (response.statusCode !== 200) throw unavailable();
+    let body = '';
+    for await (const chunk of response) { body += chunk; if (body.length > 256) throw unavailable(); }
+    return z.object({ codex:z.boolean(), claude:z.boolean() }).strict().parse(JSON.parse(body));
+  } catch { signal?.throwIfAborted(); return {codex:false,claude:false}; }
+  finally { response?.destroy(); }
 }
