@@ -58,8 +58,10 @@ export const pcEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tool'), callbackId: pcRunId, name: toolName, args: z.unknown(), callId: z.string().min(1).max(500) }).strict(),
   z.object({ type: z.literal('question'), callbackId: pcRunId, question }).strict(),
   z.object({ type: z.literal('result'), result: z.union([pcToolResult, result]) }).strict(),
-  z.object({ type: z.literal('error'), reason: z.string().max(300).optional(), code: z.enum(['disabled', 'local_only', 'not_signed_in', 'model_unavailable', 'runtime_unavailable', 'incompatible_runtime',
-    'turn_failed', 'timeout', 'interrupted', 'output_limit', 'busy', 'cleanup_uncertain', 'invalid_input', 'invalid_output']) }).strict(),
+  z.object({ type: z.literal('error'), reason: z.string().max(300).optional(),
+    usageContext: z.object({actionsStarted:z.boolean(),base:z.string().regex(/^[a-f0-9]{40,64}$/).optional()}).strict().optional(),
+    code: z.enum(['disabled', 'local_only', 'not_signed_in', 'model_unavailable', 'runtime_unavailable', 'incompatible_runtime',
+    'turn_failed', 'usage_limit', 'timeout', 'interrupted', 'output_limit', 'busy', 'cleanup_uncertain', 'invalid_input', 'invalid_output']) }).strict(),
 ]);
 export type PcEvent = z.infer<typeof pcEvent>;
 export type PcAnswer = z.infer<typeof pcAnswer>;
@@ -157,7 +159,11 @@ async function execute(run: PcRun, options: AshTurnOptions | undefined, dependen
           case 'heartbeat': break;
           case 'activity': if (run.kind !== 'delegate') throw new AshRuntimeError('invalid_output'); options?.onActivity?.(event.activity); break;
           case 'delta': if (run.kind !== 'delegate') throw new AshRuntimeError('invalid_output'); options?.onDelta?.(event.text); break;
-          case 'error': throw new AshRuntimeError(event.code, event.reason);
+          case 'error': {
+            const error = new AshRuntimeError(event.code,event.reason);
+            if (event.code==='usage_limit') error.usageContext=event.usageContext;
+            throw error;
+          }
           case 'result':
             terminal = run.kind !== 'delegate' ? pcToolResult.parse(event.result) : result.parse(event.result);
             break;

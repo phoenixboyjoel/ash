@@ -10,15 +10,21 @@ import { createClaudeToolServer } from '../src/lib/ash-claude-tools';
 
 const auth = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' };
 const env = { NODE_ENV: 'test', ASH_CLAUDE_BINARY: process.execPath } as NodeJS.ProcessEnv;
-function childWith(tools: string[] = [], text = 'Scoped result', split = false) {
+function childWith(tools: string[] = [], text = 'Scoped result', split = false, quota = false) {
   const child: any = new EventEmitter(); child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
   child.kill = () => true;
   setImmediate(() => { child.stdout.write(JSON.stringify({ type: 'system', subtype: 'init', tools }) + '\n');
-    const output = Buffer.from(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text }) + '\n');
+    if (quota) child.stdout.write(JSON.stringify({type:'rate_limit_event',rate_limit_info:{status:'rejected'}})+'\n');
+    const output = Buffer.from(JSON.stringify({ type: 'result', subtype: 'success', is_error: quota, result: text }) + '\n');
     if (split) { const at = output.indexOf(Buffer.from('é')) + 1; child.stdout.write(output.subarray(0, at)); child.stdout.write(output.subarray(at)); }
     else child.stdout.write(output); child.emit('close', 0); });
   return child;
 }
+test('Claude quota requires a native signal, independent of the text of the result', async () => {
+  const worker = (quota:boolean) => createClaudeWorker({env:()=>env, authenticate:()=>auth, launch:()=>childWith([], 'usage limit', false, quota)});
+  assert.equal((await worker(false).run({prompt:'test'})).status,'completed');
+  await assert.rejects(worker(true).run({prompt:'test'}), {code:'usage_limit'});
+});
 test('Claude worker permits only native subscription auth and strips unrelated service credentials', async () => {
   const clean = claudeWorkerEnvironment({ ...env, OPENAI_API_KEY: 'synthetic', DATABASE_URL: 'synthetic', DAYBOOK_SOURCE_TOKEN_FILE: 'synthetic', NODE_OPTIONS: 'synthetic' });
   for (const key of ['OPENAI_API_KEY', 'DATABASE_URL', 'DAYBOOK_SOURCE_TOKEN_FILE', 'NODE_OPTIONS']) assert.equal(clean[key], undefined);

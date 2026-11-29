@@ -21,6 +21,7 @@ const MESSAGES = {
   runtime_unavailable: 'Ash could not reach the installed Codex application. Check the local connection and try again.',
   incompatible_runtime: 'The installed Codex connection could not apply the required conversation settings.',
   turn_failed: 'Ash could not finish this reply. Your message was saved; it has not been sent again automatically.',
+  usage_limit: 'The native worker reported its subscription usage limit.',
   timeout: 'Ash took too long to reply. Your message was saved; it has not been sent again automatically.',
   interrupted: 'The reply was stopped.',
   output_limit: 'Ash reached the reply length limit. Ask for a shorter answer or continue in another message.',
@@ -32,6 +33,7 @@ const MESSAGES = {
 
 export type AshRuntimeErrorCode = keyof typeof MESSAGES;
 export class AshRuntimeError extends Error {
+  usageContext?: { actionsStarted: boolean; base?: string };
   constructor(public code: AshRuntimeErrorCode, message: string = MESSAGES[code]) { super(message); this.name = 'AshRuntimeError'; }
 }
 export interface AshConnectionStatus { available: boolean; reason?: string; model?: string; plan?: string; runtime?: 'mac-ollama' | 'codex' }
@@ -690,6 +692,7 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(returnedId)) throw new AshRuntimeError('incompatible_runtime');
       threadId = returnedId; checkStop();
       const completed = new Promise<AshTurnResult>((resolve, reject) => {
+        let actionStarted = false;
         const append = (id: string, text: string, replace = false) => {
           const prior = chunks.get(id) || '';
           const next = replace ? text : prior + text;
@@ -712,6 +715,7 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
           if (turnId && eventTurn && eventTurn !== turnId) return;
           if (method === 'item/started' || method === 'item/completed') {
             const item = object(params.item);
+            if (!['userMessage','agentMessage','reasoning','plan','contextCompaction'].includes(string(item.type))) actionStarted = true;
             if (profile === 'planner' && !['userMessage', 'agentMessage', 'reasoning', 'contextCompaction'].includes(string(item.type))) {
               reject(new AshRuntimeError('incompatible_runtime')); return;
             }
@@ -736,6 +740,11 @@ export function createAshCodexBridge(dependencies: BridgeDependencies = {}) {
               catch (error) { reject(error); }
             }
             else if (turn.status === 'interrupted') resolve({ text: outputSchema ? '' : partialText, status: 'interrupted' });
+            else if (turn.status === 'failed' && object(turn.error).codexErrorInfo === 'usageLimitExceeded') {
+              const error = new AshRuntimeError('usage_limit');
+              error.usageContext = { actionsStarted: actionStarted };
+              reject(error);
+            }
             else reject(new AshRuntimeError('turn_failed'));
           }
         }, reject);

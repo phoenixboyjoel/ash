@@ -56,7 +56,7 @@ export async function reviewProjectTurn(worker: Worker, options: AshTurnOptions,
     const followUpId = randomUUID();
     const reply = await invoke(worker, { ...options, runId: followUpId,
       onToolCall: options.onToolCall ? (name, input, id) => options.onToolCall!(name, input, followUpId + ':' + id) : undefined,
-      resumeTask: { id: options.runId!, base: e.base }, prompt: JSON.stringify({ originalRequest, feedback, instruction: 'Fix or rebut once in the existing task worktree. Explain each disposition.' }) });
+      resumeTask: options.resumeTask ?? { id: options.runId!, base: e.base }, prompt: JSON.stringify({ originalRequest, feedback, instruction: 'Fix or rebut once in the existing task worktree. Explain each disposition.' }) });
     const tests = reply.evidence?.testsPassed;
     return { ...finish('Author reply (' + worker + ')\n' + excerpt(reply.text, 9000) + '\n' +
       (tests === true ? 'Follow-up tests passed.' : tests === false ? 'Follow-up tests failed.' : 'Follow-up tests unconfirmed or unavailable.') +

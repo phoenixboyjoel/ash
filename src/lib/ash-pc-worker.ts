@@ -187,10 +187,11 @@ export function createPcWorker(config: Config) {
       await finishReceipt(receipt, outcome?.status === 'interrupted' ? 'interrupted' : 'completed', undefined, outcome);
       send(event);
     } catch (error) {
-      const failure = safeError(error);
-      if (receipt) await finishReceipt(receipt, 'uncertain', failure.code).catch(() => {});
+      const failure = job.callbacks.size ? new AshRuntimeError('turn_failed') : safeError(error);
+      if (receipt) await finishReceipt(receipt, failure.code === 'usage_limit' ? 'interrupted' : 'uncertain', failure.code).catch(() => {});
       if (!res.headersSent) json(res, 503);
-      else send({ type: 'error', code: failure.code, ...(failure.code === 'invalid_input' ? { reason: failure.message.slice(0,300) } : {}) });
+      else send({ type: 'error', code: failure.code, ...(failure.code === 'usage_limit' ? {usageContext:failure.usageContext} : {}),
+        ...(failure.code === 'invalid_input' ? { reason: failure.message.slice(0,300) } : {}) });
     } finally {
       clearTimeout(timer); if (heartbeat) clearInterval(heartbeat);
       control.abort(noAction()); jobs.delete(id);

@@ -8,6 +8,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { createPcWorker } from '../src/lib/ash-pc-worker';
+import { AshRuntimeError } from '../src/lib/ash-codex';
 import { readRemotePcFile, remoteWorkerAvailability, runRemotePcTurn, probeRemotePcRoutine, readRemotePcReceipt } from '../src/lib/ash-pc-bridge';
 
 const token = 'a'.repeat(64);
@@ -44,6 +45,15 @@ test('reads a bounded PC file over the authenticated TLS connection', async t =>
   const f = await fixture(t, { read: async input => ({ success: true, text: JSON.stringify(input) }) });
   assert.deepEqual(await readRemotePcFile({ operation: 'read', path: 'Q:/Projects/sample.md' }, undefined, { env: f.env }),
     { success: true, text: '{"operation":"read","path":"Q:/Projects/sample.md"}' });
+});
+test('confirmed native quota crosses the bridge and leaves an interrupted PC receipt', async t => {
+  const f = await fixture(t,{delegate:async()=>{
+    const error=new AshRuntimeError('usage_limit'); error.usageContext={actionsStarted:true,base:'a'.repeat(40)}; throw error;
+  }});
+  const runId = randomUUID();
+  await assert.rejects(runRemotePcTurn('claude',{prompt:'test'},{env:f.env,runId}),{code:'usage_limit',usageContext:{actionsStarted:true,base:'a'.repeat(40)}});
+  const receipt = await readRemotePcReceipt(runId,undefined,{env:f.env});
+  assert.equal(receipt.state,'interrupted'); assert.equal(receipt.code,'usage_limit');
 });
 
 test('fixed routine probes traverse pinned TLS without starting a native worker', async t => {

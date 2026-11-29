@@ -54,7 +54,7 @@ for (const scenario of ['planted bug','test failure','docs only','no changes','i
             assert.equal(binary,process.execPath);assert.ok(args.some(a=>a.endsWith('.network.enabled=false')));
             return exec(binary,command,{cwd,env});
           },process.execPath);
-        });
+        },path.join(root,'scratch','ash-worktrees'));
       });
       const second=['planted bug','test failure','rebuttal'].includes(scenario);
       assert.equal(authors,second?2:1,reviewed.text);

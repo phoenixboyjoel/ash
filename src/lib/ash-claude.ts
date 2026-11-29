@@ -40,6 +40,7 @@ export function claudeWorkerEnvironment(input: NodeJS.ProcessEnv) {
 interface Dependencies { env?: () => NodeJS.ProcessEnv;
   authenticate?: (binary: string, env: NodeJS.ProcessEnv) => unknown;
   projectRoots?: string[];
+  taskWorktreeRoot?: string;
   workspace?: () => Promise<string>;
   launch?: (binary: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => ChildProcessWithoutNullStreams }
 
@@ -69,7 +70,7 @@ export function createClaudeWorker(dependencies: Dependencies = {}) {
       const sandbox = original.ASH_CODEX_BINARY;
       if (build && (!sandbox || !path.isAbsolute(sandbox) || !(await stat(sandbox).catch(() => null))?.isFile()))
         throw new AshRuntimeError('invalid_input', 'Claude build requires the configured Windows sandbox executable.');
-      const tree = build ? options.taskTree ?? await prepareTaskTree(options.buildProject, options.runId ?? randomUUID(), dependencies.projectRoots, options.signal) : undefined;
+      const tree = build ? options.taskTree ?? await prepareTaskTree(options.buildProject, options.runId ?? randomUUID(), dependencies.projectRoots, options.signal, dependencies.taskWorktreeRoot) : undefined;
       let prompt = options.prompt;
       if (tree) {
         await checkBuildSettings(tree.cwd, env);
@@ -104,6 +105,7 @@ export function createClaudeWorker(dependencies: Dependencies = {}) {
       return await new Promise<AshTurnResult>((resolve, reject) => {
         let buffer = ''; let bytes = 0; let settled = false; let result: AshTurnResult | undefined; let model: string | undefined; let initialized = false;
         const decoder = new StringDecoder('utf8');
+        let quotaRejected = false, toolUsed = false;
         const finish = (error?: Error, value?: AshTurnResult) => {
           if (settled) return; settled = true; clearTimeout(timer); options.signal?.removeEventListener('abort', abort);
           if (error) { running.kill(); reject(error); } else resolve(value!);
@@ -120,12 +122,22 @@ export function createClaudeWorker(dependencies: Dependencies = {}) {
             const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
             try {
               const event = JSON.parse(line);
+              if (event.type === 'rate_limit_event') quotaRejected = event.rate_limit_info?.status === 'rejected';
+              if (event.type === 'assistant') {
+                if (event.error === 'rate_limit') quotaRejected = true;
+                if (Array.isArray(event.message?.content) && event.message.content.some((part: { type?: string }) => part?.type?.endsWith('tool_use'))) toolUsed = true;
+              }
               if (event.type === 'system' && event.subtype === 'init' && (!Array.isArray(event.tools) ||
                 event.tools.some((name: string) => name !== 'ToolSearch' && !(build ? nativeBuildTools : server!.names).includes(name)) ||
                 (build ? nativeBuildTools : server!.names).some(name => !event.tools.includes(name)))) return finish(new AshRuntimeError('incompatible_runtime'));
               if (event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') model = event.model;
               if (event.type === 'system' && event.subtype === 'init') initialized = true;
               if (event.type === 'result') {
+                if (initialized && quotaRejected && (event.is_error || event.subtype !== 'success')) {
+                  const error = new AshRuntimeError('usage_limit');
+                  error.usageContext = { actionsStarted:toolUsed, base:tree?.base };
+                  return finish(error);
+                }
                 if (event.is_error || event.subtype !== 'success' || typeof event.result !== 'string' || event.result.length > 64000) return finish(new AshRuntimeError('turn_failed'));
                 result = { text: event.result, status: 'completed', ...(model ? { model } : {}) };
               }

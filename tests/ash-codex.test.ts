@@ -9,8 +9,14 @@ import type { ChildProcessWithoutNullStreams, SpawnOptionsWithoutStdio } from 'n
 import { AshRuntimeError, createAshCodexBridge, MAX_ASH_RESPONSE_CHARACTERS, MAX_TURN_DURATION_MS, MAX_PLANNER_TURN_DURATION_MS, type AshActivity, type AshQuestion } from '../src/lib/ash-codex';
 
 type Message = { id?: number | string; method?: string; params?: Record<string, any>; result?: any; error?: any };
+test('native quota failures identify whether the alternate needs to reconcile prior tool work', async () => {
+  await assert.rejects(fixture({quota:true}).runAshTurn({prompt:'test'}), code('usage_limit'));
+  await assert.rejects(fixture({quota:true,mode:'nativeComplete'}).runAshTurn({prompt:'test'}), error =>
+    error instanceof AshRuntimeError && error.code==='usage_limit' && error.usageContext?.actionsStarted===true);
+});
 interface Scenario {
   auth?: string;
+  quota?: boolean;
   modelMissing?: boolean;
   unsafeFeature?: boolean;
   customProvider?: boolean;
@@ -130,7 +136,7 @@ function fixture(scenario: Scenario = {}, timing: { turnTimeoutMs?: number; rpcT
           notify('item/agentMessage/delta', { itemId: 'answer', delta: text.slice(0, 10) });
           notify('item/agentMessage/delta', { itemId: 'answer', delta: text.slice(10) });
           notify('item/completed', { item: { type: 'agentMessage', id: 'answer', text } });
-          notify('turn/completed', { turn: { id: 'turn-one', status: scenario.mode === 'failed' ? 'failed' : 'completed', error: { message: 'private provider error' } } });
+          notify('turn/completed', { turn: { id: 'turn-one', status: scenario.mode === 'failed' || scenario.quota ? 'failed' : 'completed', error: { message: 'private provider error', codexErrorInfo: scenario.quota ? 'usageLimitExceeded' : undefined } } });
           if (scenario.mode === 'earlyComplete') response();
         });
       }

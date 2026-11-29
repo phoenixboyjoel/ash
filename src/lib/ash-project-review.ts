@@ -2,7 +2,7 @@
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { git, prepareTaskTree, projectRoots, taskSandboxArgs, type TaskTree } from './ash-task-tree';
+import { canonicalProject, git, prepareTaskTree, projectRoots, taskDirectory, taskSandboxArgs, taskWorktreeRoot, type TaskTree } from './ash-task-tree';
 import { AshRuntimeError, type AshTurnOptions, type AshTurnResult } from './ash-codex';
 import type { ReviewEvidence } from './ash-review';
 
@@ -86,26 +86,29 @@ export async function collectEvidence(tree: TaskTree, signal?: AbortSignal, runT
   } catch { signal?.throwIfAborted(); return incomplete('Could not verify the branch, diff or declared test command.'); }
 }
 
-export async function runProjectWorker(options: AshTurnOptions, run:(options:AshTurnOptions)=>Promise<AshTurnResult>, roots=projectRoots, tests=projectTests): Promise<AshTurnResult> {
+export async function runProjectWorker(options: AshTurnOptions, run:(options:AshTurnOptions)=>Promise<AshTurnResult>, roots=projectRoots, tests=projectTests, scratch=taskWorktreeRoot): Promise<AshTurnResult> {
   if (!options.collectChanges) return run(options);
   const id = options.resumeTask?.id ?? options.runId!;
   let tree: TaskTree;
   if (options.resumeTask) {
-    const project = options.buildProject && await realpath(options.buildProject);
-    if (!project || !/^[a-f\d-]{36}$/i.test(id) || !/^[0-9a-f]{40,64}$/.test(options.resumeTask.base))
+    const project = await canonicalProject(options.buildProject,id,roots);
+    if (!/^[0-9a-f]{40,64}$/.test(options.resumeTask.base))
       throw new AshRuntimeError('invalid_input','The original task worktree is unavailable.');
-    const expected = path.join(path.dirname(project),path.basename(project)+'-ash-'+id);
+    const expected = taskDirectory(project,id,scratch);
     const cwd = await realpath(expected);
-    const allowed = await Promise.all(roots.map(r => realpath(r).catch(()=>'')));
     const commonDir = (dir:string) => git(dir,['rev-parse','--path-format=absolute','--git-common-dir'],options.signal);
-    if (path.relative(expected,cwd) || !allowed.some(r=>r && cwd.startsWith(r+path.sep)) ||
+    if (path.relative(expected,cwd) ||
       (await commonDir(project)).trim() !== (await commonDir(cwd)).trim() ||
       (await git(cwd,['branch','--show-current'],options.signal)).trim() !== 'ash/task-'+id)
       throw new AshRuntimeError('invalid_input','The original task worktree identity changed.');
     tree={cwd,base:options.resumeTask.base,branch:'ash/task-'+id};
-  } else tree=await prepareTaskTree(options.buildProject,id,roots,options.signal);
+  } else tree=await prepareTaskTree(options.buildProject,id,roots,options.signal,scratch);
   await options.onBeforeAction?.(); options.signal?.throwIfAborted();
-  const result=await run({...options,taskTree:tree});
+  const result=await run({...options,taskTree:tree}).catch(error=>{
+    if (error instanceof AshRuntimeError && error.code==='usage_limit')
+      error.usageContext={actionsStarted:error.usageContext?.actionsStarted ?? false,base:tree.base};
+    throw error;
+  });
   if(result.status!=='completed')return result;
   await options.onBeforeAction?.(); options.signal?.throwIfAborted();
   return {...result,evidence:await collectEvidence(tree,options.signal,tests),text:result.text.includes(tree.cwd)?result.text:result.text+'\nWorktree: '+tree.cwd+'\nBranch: '+tree.branch};

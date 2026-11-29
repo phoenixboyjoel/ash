@@ -6,6 +6,7 @@ import { ashChatDraftKey, readAshChatDraft, writeAshChatDraft } from '@/lib/ash-
 import { mergeAshActivity, safeAshQuestionUrl, type AshChatActivity, type AshChatAnswers, type AshChatQuestion } from '@/lib/ash-chat-events';
 import { createAshWorkspaceChangeObserver, notifyAshWorkspaceChanged } from '@/lib/ash-workspace-refresh';
 import './ash-project-chat.css';
+import { WorkerVerdicts } from './ash-scorecard';
 
 type ChatMessage = {
   id: string;
@@ -417,11 +418,13 @@ function AshConversation({ projectId, projectTitle, linkedCount, source = 'local
       {loading && !messages.length ? <p className="ash-chat-empty"><LoaderCircle className="spin" size={17} />Loading your conversation…</p> : !messages.length && <div className="ash-chat-empty"><p>Ask where to start, untangle a stuck task, or work through an idea.</p><p>You can come back to this {scope === 'home' ? 'conversation' : 'project'} and continue where you left off.</p></div>}
       {messages.map(message => <article className={`ash-chat-message ash-chat-${message.role}`} key={message.id}>
         <div className="ash-message-heading"><strong>{message.role === 'user' ? 'You' : 'ASHY'}</strong><time dateTime={message.createdAt}>{messageTime(message.createdAt)}</time>{message.status === 'running' && <span>{question ? 'Waiting for your input' : 'Working…'}</span>}</div>
-        {message.activity?.filter(item => item.id === 'routing' && item.type === 'routing').map(item => <p key={item.id}>{item.title}</p>)}
+        {message.activity?.filter(item => item.type === 'routing' && !message.text.startsWith(item.title)).map(item => <p key={item.id}>{item.title}</p>)}
         {!!message.activity?.length && <details className="ash-chat-activity" open={message.status === 'running'}><summary>Work activity · {message.activity.length}{message.activity.length === 120 ? ' most recent' : ''}</summary>
           <ul>{message.activity.map(item => <li key={item.id} className={`ash-activity-${item.status}`}><span>{item.status === 'completed' ? 'Completed' : item.status === 'failed' ? 'Failed' : message.status === 'running' ? 'Working' : 'Outcome not confirmed'}</span><strong>{item.title}</strong>{item.detail && <p>{item.detail}</p>}</li>)}</ul>
         </details>}
         {message.text && <p>{message.text}</p>}
+        {message.role === 'assistant' && message.status !== 'running' && message.requestId &&
+          message.activity?.some(item=>item.type==='delegation') && <WorkerVerdicts requestId={message.requestId} />}
         {message.status === 'interrupted' && <p className="ash-message-state">Stopped. {message.text ? 'This reply may be incomplete.' : 'No reply text was saved.'} {!!message.activity?.length && 'Completed work is not undone; check the saved activity.'}</p>}
         {message.status === 'failed' && <p className="ash-message-state">{message.error || 'This reply could not finish.'}</p>}
       </article>)}
